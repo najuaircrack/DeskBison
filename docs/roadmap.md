@@ -6,7 +6,7 @@ The [project charter](project-charter.md) sets the product direction. The [Octob
 
 ## December 2026 progress
 
-- The package, commands, Studio and guides now use DeskBison. [Migration](migration.md) covers previous names, saved artifacts, browser settings and trace locations.
+- The [GitHub repository](https://github.com/najuaircrack/DeskBison), package, commands, Studio and [guides](README.md) now use DeskBison. [Migration](migration.md) covers Git remotes, previous names, saved artifacts, browser settings and trace locations.
 - The [read-only walkthrough](agent-platform-architecture.md) runs a real listing and replays the event history without model downloads. Studio verification covered all eleven routes and the agent workflow at desktop and phone widths.
 - The [CPU training guides](training.md) produced checkpoints and held-out measurements. Both C checkpoints scored 0/4 on the general smoke tasks. The next model-quality milestone is Q1 below.
 - [Agent Scopeway](../CONTRIBUTING.md#agent-scopeway) is pinned in the root lockfile. Its integration tests, standard checks and strict hygiene result are recorded separately in the verification ledger.
@@ -17,7 +17,7 @@ Each row identifies what to measure. A focused regression covers its named case.
 
 | ID | Outcome and current state | Observable acceptance |
 | --- | --- | --- |
-| REL1 | Source-only Docker/archives, no implicit runtime copy; source controls implemented. | Release privacy regressions pass; build a synthetic-control image and prove private paths absent. Live Docker gate remains pending where Docker is unavailable. |
+| REL1 | Source archives and the Docker image exclude runtime state. | The [container job at a064070](https://github.com/najuaircrack/DeskBison/actions/runs/49410034794/job/152082493535) built the image, checked synthetic exclusions, imported DeskBison and ran CLI help. Repeat these checks for each release candidate. |
 | REL2 | Public authored C/chat fixture generator, matching configs, no-overwrite behavior and CPU smoke implemented. | tests/test_release_modernization.py trains/saves/reloads/evaluates only freshly authored data and tests overwrite refusal. |
 | REL3 | Package extras and actual source archive/wheel installation implemented. | Release tests build archives offline, inspect contents, install wheel into a new environment and execute the public CLI without source PYTHONPATH. |
 | REL4 | Portable offline check and Linux/Windows/optional/web/Rust/package/container CI defined. | python scripts/check.py plus requested flags succeeds after dependencies installed; remote CI jobs must actually run before a release claim. |

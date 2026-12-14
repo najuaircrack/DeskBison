@@ -9,6 +9,11 @@ requires-python = ">=3.10"
 description = "Optional Rust tokenizer acceleration for DeskBison"
 license = { text = "MIT" }
 
+[project.urls]
+Repository = "https://github.com/najuaircrack/DeskBison"
+Documentation = "https://github.com/najuaircrack/DeskBison/tree/main/native/deskbison-tokenizers"
+Issues = "https://github.com/najuaircrack/DeskBison/issues"
+
 [tool.maturin]
 module-name = "deskbison_tokenizers"
 features = ["pyo3/extension-module"]

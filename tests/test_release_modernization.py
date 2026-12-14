@@ -7,10 +7,16 @@ import subprocess
 import sys
 import tarfile
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 import pytest
 import yaml
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
 from deskbison.config import load_config
 from deskbison.model.transformer import build_model
@@ -82,10 +88,6 @@ def test_public_sft_template_has_disjoint_heldout_prompts(tmp_path):
 
 
 def test_release_dependency_contract():
-    try:
-        import tomllib
-    except ModuleNotFoundError:
-        import tomli as tomllib
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = metadata["project"]
     assert any(value.startswith("cloudpickle") for value in project["dependencies"])
@@ -96,6 +98,17 @@ def test_release_dependency_contract():
     for extra, dependency in expected.items():
         assert any(value.startswith(dependency) for value in extras[extra])
     assert any(value.startswith("setuptools>=77") for value in extras["dev"])
+
+
+def test_native_tests_link_python_and_maturin_builds_an_extension():
+    native = ROOT / "native" / "deskbison-tokenizers"
+    cargo = tomllib.loads((native / "Cargo.toml").read_text(encoding="utf-8"))
+    packaging = tomllib.loads((native / "pyproject.toml").read_text(encoding="utf-8"))
+    # Rust tests embed Python. Enabling extension-module here breaks linking on Linux.
+    pyo3 = cargo["dependencies"]["pyo3"]
+    if isinstance(pyo3, dict):
+        assert "extension-module" not in pyo3.get("features", [])
+    assert "pyo3/extension-module" in packaging["tool"]["maturin"]["features"]
 
 
 def test_docker_source_allowlist_excludes_private_context():
@@ -156,7 +169,7 @@ def test_public_fixture_is_available_in_source_archive(tmp_path):
         names = handle.getnames()
     assert any(name.endswith("/scripts/make_public_fixtures.py") for name in names)
     assert any(name.endswith("/configs/c-tiny.yaml") for name in names)
-    for path in ("docs/assets/deskbison.svg", "docs/assets/deskbison-dark.svg",
+    for path in ("docs/README.md", "docs/assets/deskbison.svg", "docs/assets/deskbison-dark.svg",
                  "docs/assets/deskbison-mark.svg", "docs/migration.md", "configs/agent-actions.json"):
         assert any(name.endswith("/" + path) for name in names)
     paths = [name.split("/", 1)[1] for name in names if "/" in name]
@@ -183,6 +196,11 @@ def test_wheel_has_public_cli_and_ui_without_private_state(tmp_path):
     with zipfile.ZipFile(wheel) as handle:
         names = handle.namelist()
         entry_points = handle.read(next(name for name in names if name.endswith("entry_points.txt"))).decode()
+        metadata_path = next(name for name in names if name.endswith(".dist-info/METADATA"))
+        metadata = BytesParser().parsebytes(handle.read(metadata_path))
+    urls = metadata.get_all("Project-URL", [])
+    assert "Repository, https://github.com/najuaircrack/DeskBison" in urls
+    assert "Documentation, https://github.com/najuaircrack/DeskBison/blob/main/docs/README.md" in urls
     assert "latticekin = deskbison.cli:main" in entry_points
     assert "nanoforge = deskbison.cli:main" in entry_points
     assert "deskbison = deskbison.cli:main" in entry_points

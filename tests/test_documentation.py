@@ -39,6 +39,17 @@ def test_local_guide_links_and_heading_targets():
                 assert unquote(url.fragment) in _headings(target.read_text(encoding="utf-8")), (guide, link)
 
 
+def test_checkout_and_migration_use_the_current_github_repository():
+    repository = "https://github.com/najuaircrack/DeskBison"
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    migration = (ROOT / "docs/migration.md").read_text(encoding="utf-8")
+    assert f"git clone {repository}.git" in readme
+    assert f"git remote set-url origin {repository}.git" in migration
+    assert "git remote set-url origin git@github.com:najuaircrack/DeskBison.git" in migration
+    for guide in GUIDES:
+        assert "github.com/najuaircrack/nanoforge" not in guide.read_text(encoding="utf-8").lower(), guide
+
+
 def test_guide_commands_match_the_public_parser():
     parser = build_parser()
     commands = set()

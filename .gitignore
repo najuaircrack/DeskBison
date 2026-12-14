@@ -6,6 +6,7 @@ __pycache__/
 *.so
 
 # Agent/tool local state
+/codex-session-*.md
 .agents/
 .claude/
 .opencode/

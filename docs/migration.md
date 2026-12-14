@@ -2,6 +2,24 @@
 
 DeskBison replaces the Latticekin product name and the Nanoforge implementation name. The Python distribution, import path and primary command now share the spelling `deskbison`. The change leaves your checkout, model files, indexes, runs and existing traces where they are.
 
+## Update your Git remote
+
+Run `git remote -v` in your existing checkout. If `origin` points to the former upstream repository, use the matching command below. For a fork, keep your own `origin` and change only the remote that tracks [DeskBison](https://github.com/najuaircrack/DeskBison), often named `upstream`.
+
+**HTTPS**
+
+```sh
+git remote set-url origin https://github.com/najuaircrack/DeskBison.git
+```
+
+**SSH**
+
+```sh
+git remote set-url origin git@github.com:najuaircrack/DeskBison.git
+```
+
+Run `git remote -v` again to check the fetch and push URLs. Keep the existing directory name if other tools depend on it. Update any pinned repository URLs in your own scripts.
+
 ## Install from this checkout
 
 Use a fresh Python 3.10–3.12 virtual environment if you already have the previous distribution installed. Both distributions own the same compatibility scripts, so installing them side by side can leave stale launchers. Follow the [activation steps](../README.md#quickstart), then run these commands from the repository root.

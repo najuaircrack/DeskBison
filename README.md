@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/README.md">Documentation</a> ·
   <a href="docs/training.md">Training</a> ·
   <a href="docs/agent-platform-architecture.md">Agents</a> ·
   <a href="docs/cli.md">CLI reference</a> ·
@@ -20,6 +21,13 @@
 Both examples below run on a CPU with no model download. Bring your own compatible, licensed model for real coding tasks.
 
 ## Quickstart
+
+Clone the repository or [update an existing checkout](docs/migration.md#update-your-git-remote).
+
+```sh
+git clone https://github.com/najuaircrack/DeskBison.git
+cd DeskBison
+```
 
 From the repository root, create a virtual environment with **Python 3.10–3.12**. The base installation includes PyTorch. The `serve` and `tui` extras add the browser and terminal interfaces.
 

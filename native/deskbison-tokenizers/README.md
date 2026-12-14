@@ -28,7 +28,7 @@ To require an extension in Python, construct `NativeByteTokenizer(require_native
 
 ## Verify the build
 
-After the initial Cargo fetch, these tests can run offline.
+After the initial Cargo fetch, these tests can run offline. The Rust tests embed Python, so they need an interpreter with development libraries. Maturin enables `pyo3/extension-module` in [pyproject.toml](pyproject.toml) when it builds a Python extension. Enabling that feature for all builds in [Cargo.toml](Cargo.toml) prevents the Linux test executable from linking to Python.
 
 ```sh
 cargo test --locked --offline --manifest-path native/deskbison-tokenizers/Cargo.toml

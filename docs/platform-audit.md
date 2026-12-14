@@ -89,7 +89,7 @@ The following are real foundations, subject to their tests and documented limita
   explicitly rejected rather than faked.
 - Local server and web studio defaults that can be run on localhost.
 
-## Limitations observed in October (historical)
+## Critical limitations observed in October (historical)
 
 ### 1. It is a scratch-model toolkit, not a capable-model factory
 
@@ -199,7 +199,7 @@ ignore file would have ignored nested `web/package.json`. Generated caches, Rust
 metadata, reports, and private data were present. The foundation files have now been restored and
 the ignore rules corrected. Runtime/private artifacts remain outside the source contract.
 
-## Research conclusions for good CPU models
+## CPU quality strategy at the October baseline
 
 These conclusions are grounded in the cited papers and implementation evidence, not optimism:
 

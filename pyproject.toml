@@ -19,6 +19,12 @@ dependencies = [
   "cloudpickle>=3.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/najuaircrack/DeskBison"
+Documentation = "https://github.com/najuaircrack/DeskBison/blob/main/docs/README.md"
+Issues = "https://github.com/najuaircrack/DeskBison/issues"
+Changelog = "https://github.com/najuaircrack/DeskBison/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 tokenizers = ["tokenizers>=0.15", "sentencepiece>=0.1.99"]
 data = ["pyarrow>=15.0", "datasets>=2.18", "webdataset>=0.2.86"]

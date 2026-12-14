@@ -6,6 +6,7 @@ See the [migration guide](docs/migration.md) for existing installations and the 
 
 ### DeskBison name and documentation
 
+- Moved the GitHub repository to [najuaircrack/DeskBison](https://github.com/najuaircrack/DeskBison). Added a [documentation index](docs/README.md), [instructions for existing clones](docs/migration.md#update-your-git-remote) and project links in both Python distributions.
 - Renamed the Python distribution, package and primary command to `deskbison`. The native tokenizer extension is `deskbison_tokenizers`.
 - Kept the `latticekin` and `nanoforge` launchers, legacy Python imports, plugin discovery, environment variables and readers for earlier artifacts. New projects save traces under `.deskbison/traces/`.
 - Added an original [bison logo](docs/brand.md) for light and dark backgrounds and a matching Studio icon. Updated the browser title, navigation and migration of saved browser settings.
@@ -21,6 +22,8 @@ See the [migration guide](docs/migration.md) for existing installations and the 
 
 ### Developer tooling
 
+- Kept PyO3's extension build setting in Maturin so Linux Rust tests can link against Python. The native module name and tokenizer formats are unchanged.
+- Excluded root-level Codex conversation exports from Git and recorded the public example results in the [verification ledger](GATES.md).
 - Added Agent Scopeway as a pinned root development dependency. Python and studio blueprints
   use existing source files. `npm run check` reports project, studio and UX checks separately.
 
