@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import math
 
-from nanoforge.progress import JsonlMetricLogger, read_jsonl_tail
+from deskbison.progress import JsonlMetricLogger, read_jsonl_tail
 
 
 def test_metric_logger_sanitizes_non_finite_values(tmp_path):

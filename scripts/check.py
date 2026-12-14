@@ -47,8 +47,10 @@ def main() -> None:
             raise SystemExit("Rust checks require cargo on PATH.")
         native_env = dict(env)
         if os.name == "nt":
-            native_env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + native_env.get("PATH", "")
-        run([cargo, "test", "--locked", "--offline"], cwd=ROOT / "native" / "nanoforge-tokenizers", env=native_env)
+            native_env["PATH"] = os.pathsep.join(
+                (str(Path(sys.executable).parent), sys.base_prefix, native_env.get("PATH", ""))
+            )
+        run([cargo, "test", "--locked", "--offline"], cwd=ROOT / "native" / "deskbison-tokenizers", env=native_env)
     if args.package or args.all:
         run([sys.executable, "-m", "build", "--no-isolation"], env=env)
     print("All requested offline checks passed", flush=True)

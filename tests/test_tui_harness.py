@@ -6,12 +6,12 @@ import pytest
 
 pytest.importorskip("textual")
 
-from nanoforge.tui import NanoforgeApp
+from deskbison.tui import DeskBisonApp
 
 
 def test_tui_exposes_harness_screen():
     async def exercise() -> None:
-        app = NanoforgeApp(project="configs/project-example.yaml")
+        app = DeskBisonApp(project="configs/project-example.yaml")
         async with app.run_test(size=(140, 40)) as pilot:
             app.action_switch_screen("harness")
             await pilot.pause()

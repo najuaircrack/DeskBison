@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Send, Loader2, Bot, ChevronDown, Database, Sliders, Sparkles } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
 import { useQuery } from '@tanstack/react-query'
 import { get, post, authHeaders, consumeSSE, errorMessage } from '../lib/api'
 import { Slider } from '../lib/ui'
 
 type Msg = { role: 'user' | 'assistant'; content: string; source?: string; error?: boolean }
 
-const STORAGE_KEY = 'nanoforge_loaded_model'
+const ReactMarkdown = lazy(() => import('react-markdown'))
+const STORAGE_KEY = 'deskbison_loaded_model'
 
 export default function Chat() {
   const [loaded, setLoaded] = useState('')
@@ -44,6 +44,7 @@ export default function Chat() {
   useEffect(() => {
     const controller = new AbortController()
     get('/api/chat/status', undefined, { signal: controller.signal }).then(result => {
+      localStorage.removeItem('nanoforge_loaded_model')
       setLoaded(result.loaded ?? '')
       if (result.loaded) localStorage.setItem(STORAGE_KEY, result.loaded)
       else localStorage.removeItem(STORAGE_KEY)
@@ -183,7 +184,7 @@ export default function Chat() {
               }}>
                 {m.source && <div className="chip" style={{ marginBottom: 6 }}>Source: {m.source}</div>}
                 {m.content
-                  ? <ReactMarkdown>{m.content}</ReactMarkdown>
+                  ? <Suspense fallback={m.content}><ReactMarkdown>{m.content}</ReactMarkdown></Suspense>
                   : busy && i === msgs.length - 1
                     ? <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', paddingTop: 6 }}>
                         {[0,1,2].map(j => (

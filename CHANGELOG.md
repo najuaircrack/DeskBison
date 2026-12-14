@@ -1,9 +1,28 @@
-# Latticekin Changelog
+# DeskBison changelog
 
-All notable Latticekin changes are documented here. The Python compatibility namespace remains
-`nanoforge` during the public-name migration.
+See the [migration guide](docs/migration.md) for existing installations and the [verification ledger](GATES.md) for local results and open checks.
 
-## [Unreleased]
+## Unreleased
+
+### DeskBison name and documentation
+
+- Renamed the Python distribution, package and primary command to `deskbison`. The native tokenizer extension is `deskbison_tokenizers`.
+- Kept the `latticekin` and `nanoforge` launchers, legacy Python imports, plugin discovery, environment variables and readers for earlier artifacts. New projects save traces under `.deskbison/traces/`.
+- Added an original [bison logo](docs/brand.md) for light and dark backgrounds and a matching Studio icon. Updated the browser title, navigation and migration of saved browser settings.
+- Rewrote the [quickstart](README.md#quickstart), [training guide](docs/training.md) and [agent walkthrough](docs/agent-platform-architecture.md). Added a [local inference and export guide](docs/inference.md), a runnable read-only project with a JSON action sequence and regenerated CLI and configuration reference manuals.
+
+### Training, Studio and packaging
+
+- Corrected scientific-notation configuration parsing and the vocabulary size saved by `auto-train` when a tokenizer learns fewer entries than requested.
+- Fixed generation history dimensions for imported models, beginning-of-sequence handling for native ONNX tokenizers and deadline handling on Windows. Exposed the existing JSON grammar and evaluation comparison options through the CLI.
+- Separated packing manifests, artifact records, action arrays and evaluation reports in Studio catalogs. Split page bundles, distinguished loading from empty results and corrected horizontal overflow on narrow screens.
+- Synchronized terminal results with their visible observations and made approval tests wait for the actual controls.
+- Added the logo assets, example actions, Studio sources and locked development tools to the source archive. Excluded nested trace directories from source and container inputs.
+
+### Developer tooling
+
+- Added Agent Scopeway as a pinned root development dependency. Python and studio blueprints
+  use existing source files. `npm run check` reports project, studio and UX checks separately.
 
 ### November correctness and release modernization
 

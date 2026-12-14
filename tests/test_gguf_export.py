@@ -6,25 +6,25 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from nanoforge.config import (  # noqa: E402
+from deskbison.config import (  # noqa: E402
     DataConfig,
+    DeskBisonConfig,
     InferenceConfig,
     ModelConfig,
-    NanoforgeConfig,
     TrainConfig,
 )
-from nanoforge.export.gguf import (  # noqa: E402
+from deskbison.export.gguf import (  # noqa: E402
     GGUF_DEFAULT_ALIGNMENT,
     GGUF_MAGIC,
     GGUF_VERSION,
     GGUFValueType,
     export_gguf,
 )
-from nanoforge.model.transformer import build_model  # noqa: E402
+from deskbison.model.transformer import build_model  # noqa: E402
 
 
-def _tiny_config() -> NanoforgeConfig:
-    return NanoforgeConfig(
+def _tiny_config() -> DeskBisonConfig:
+    return DeskBisonConfig(
         model=ModelConfig(
             vocab_size=64, d_model=32, n_layers=2, n_heads=4, n_kv_heads=2,
             max_seq_len=64, ffn_hidden_mult=2.0,
@@ -86,7 +86,7 @@ def test_gguf_export_is_valid_binary(tmp_path):
             keys.append(key)
 
         assert "general.architecture" in keys
-        assert "nanoforge.block_count" in keys
+        assert "deskbison.block_count" in keys
 
         # Parse tensor info blocks
         tensor_names = []

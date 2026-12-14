@@ -3,14 +3,14 @@ requires = ["setuptools>=77", "wheel>=0.43"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "latticekin"
+name = "deskbison"
 version = "0.1.0"
-description = "A local-first platform for building measurable AI agents on CPU and GPU."
+description = "Train and evaluate small language models and run local AI agents with explicit tool approvals."
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
 license = "MIT"
 license-files = ["LICENSE.md"]
-authors = [{ name = "Latticekin" }]
+authors = [{ name = "DeskBison" }]
 dependencies = [
   "torch>=2.6",
   "numpy>=1.24",
@@ -45,17 +45,18 @@ all = [
 ]
 
 [project.scripts]
-latticekin = "nanoforge.cli:main"
-nanoforge = "nanoforge.cli:main"
+deskbison = "deskbison.cli:main"
+latticekin = "deskbison.cli:main"
+nanoforge = "deskbison.cli:main"
 
-[project.entry-points."nanoforge.plugins"]
-# Third-party packages may add a plugin entry point without editing Nanoforge.
+[project.entry-points."deskbison.plugins"]
+# Third-party packages may add a plugin entry point without editing DeskBison.
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-nanoforge = ["py.typed", "web_dist/**/*"]
+deskbison = ["py.typed", "web_dist/**/*"]
 
 [tool.ruff]
 line-length = 100

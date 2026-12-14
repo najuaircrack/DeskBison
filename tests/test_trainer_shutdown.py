@@ -47,11 +47,11 @@ def _make_tiny_dataset(tmp_path: Path, name: str, seq_len: int = 16, n_seqs: int
 
 def test_trainer_completes_without_interrupt(tmp_path: Path) -> None:
     """Baseline: trainer reaches max_steps and saves last.pt."""
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-    from nanoforge.training.trainer import Trainer
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+    from deskbison.training.trainer import Trainer
 
     packed = _make_tiny_dataset(tmp_path, "packed")
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=256, max_seq_len=16, d_model=32, n_layers=1, n_heads=2),
         training=TrainConfig(
             run_name="baseline",
@@ -81,11 +81,11 @@ def test_trainer_completes_without_interrupt(tmp_path: Path) -> None:
 
 def test_trainer_saves_interrupt_checkpoint_on_stop_request(tmp_path: Path) -> None:
     """When _stop_requested is set, trainer saves interrupt.pt and breaks the loop."""
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-    from nanoforge.training.trainer import Trainer
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+    from deskbison.training.trainer import Trainer
 
     packed = _make_tiny_dataset(tmp_path, "packed")
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=256, max_seq_len=16, d_model=32, n_layers=1, n_heads=2),
         training=TrainConfig(
             run_name="interrupt",

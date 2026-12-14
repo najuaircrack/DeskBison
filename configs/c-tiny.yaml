@@ -1,6 +1,6 @@
 # c-tiny — a small CPU-trainable C/FIM specialist smoke model.
 # This is a reproducible coding-data workflow, not a frontier general model.
-# Prepare its ignored packed inputs with --val-fraction 0.20 for a larger held-out smoke set.
+# Follow docs/c-tiny.md to prepare its packed inputs with --val-fraction 0.25.
 
 model:
   vocab_size: 260

@@ -1,0 +1,12 @@
+{
+  "name": "deskbison",
+  "private": true,
+  "scripts": {
+    "check": "scopeway check",
+    "test": "node .scopeway/check-python.mjs",
+    "ux": "scopeway ux check"
+  },
+  "devDependencies": {
+    "agent-scopeway": "https://codeload.github.com/najuaircrack/agent-scopeway/tar.gz/5043b87347f4214523d65f057095bb9e3aaae8ed"
+  }
+}

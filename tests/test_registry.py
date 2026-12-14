@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from nanoforge.config import DataConfig, ModelConfig, TrainConfig
-from nanoforge.registry import ATTENTION_BACKENDS, registry_snapshot
+from deskbison.config import DataConfig, ModelConfig, TrainConfig
+from deskbison.registry import ATTENTION_BACKENDS, registry_snapshot
 
 
 def test_registry_snapshot_contains_core_components():

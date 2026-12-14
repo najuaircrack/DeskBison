@@ -16,7 +16,8 @@ export default function Evaluations() {
   const report = useQuery({ queryKey: ['evaluation-report', reportPath], enabled: !!reportPath, queryFn: ({ signal }) => get('/api/evaluations/report', { path: reportPath }, { signal }) })
   const entries = [...(models.data?.models ?? []), ...(imports.data?.models ?? []).map((item: any) => ({ ...item, ref: item.ref ?? item.name }))]
   const refs: string[] = Array.from(new Set(entries.map((item: any) => item.ref ?? item.path ?? item.name)))
-  useEffect(() => { if (monitor.job?.done) reports.refetch() }, [monitor.job?.done])
+  const refetchReports = reports.refetch
+  useEffect(() => { if (monitor.job?.done) void refetchReports() }, [monitor.job?.done, refetchReports])
   async function start() {
     setPending(true); setStatus('')
     try { const result = await post('/api/evaluations/run', { suite_path: suite.trim(), model_ref: model.trim(), output_dir: output.trim() }); if (typeof result.job_id !== 'string' || !result.job_id) throw new Error('Server returned no job identity'); monitor.select(result.job_id); setStatus('Evaluation started') }

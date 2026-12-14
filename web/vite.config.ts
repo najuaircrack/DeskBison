@@ -5,7 +5,7 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@': path.resolve(__dirname, './src') } },
-  build: { outDir: '../src/nanoforge/web_dist', emptyOutDir: true },
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
+  build: { outDir: '../src/deskbison/web_dist', emptyOutDir: true },
   server: { proxy: { '/api': 'http://localhost:7860', '/stream': 'http://localhost:7860' } },
 })

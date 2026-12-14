@@ -1,5 +1,37 @@
 @import "tailwindcss";
 
+.dashboard-page, .config-builder { padding: clamp(16px, 4vw, 28px); }
+.config-actions { display: flex; gap: 8px; min-width: 0; }
+.config-actions select { min-width: 0; }
+.config-builder .studio-split > * { min-width: 0; }
+.config-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-line);
+  overflow-wrap: anywhere;
+}
+.config-field > * { min-width: 0; }
+@media (max-width: 560px) {
+  .config-field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .config-builder .page-header { flex-direction: column; }
+  .config-builder .page-header > * { width: 100%; }
+}
+.dashboard-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--tile-width)), 1fr));
+}
+.dashboard-grid + .dashboard-grid { margin-top: 16px; }
+.dashboard-gauges { --tile-width: 162px; }
+.dashboard-stats { --tile-width: 136px; }
+.dashboard-charts { --tile-width: 300px; }
+.dashboard-details { --tile-width: 262px; }
+.dashboard-grid > *, .operator-panels > * { min-width: 0; }
+.operator-panels { overflow-wrap: anywhere; }
+.operator-panels pre { white-space: pre-wrap; }
+
 @media (max-width: 900px) {
   .studio-split { grid-template-columns: minmax(0, 1fr) !important; }
 }
@@ -12,7 +44,7 @@
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 
 /* ============================================================
-   Nanoforge — dark-tech design system
+   DeskBison — dark-tech design system
    One theme (dark), one accent (indigo), one radius scale.
    ============================================================ */
 
@@ -129,14 +161,34 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .field-label { font-size: 12px; color: var(--color-ink-2); font-weight: 500; }
 
 /* Motion (MOTION_INTENSITY 4, honors reduced-motion) -------- */
-@keyframes nf-pulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
-@keyframes nf-spin { to { transform: rotate(360deg) } }
-@keyframes nf-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes studio-pulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+@keyframes studio-spin { to { transform: rotate(360deg) } }
+@keyframes studio-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 
-.live-dot { animation: nf-pulse 1.4s ease-in-out infinite; }
-.spin { animation: nf-spin .8s linear infinite; }
-.fade-in { animation: nf-fade .35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.live-dot { animation: studio-pulse 1.4s ease-in-out infinite; }
+.spin { animation: studio-spin .8s linear infinite; }
+.fade-in { animation: studio-fade .35s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .spin, .fade-in { animation: none !important; }
+}
+
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--color-line);
+  line-height: 1.2;
+}
+.studio-brand strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.studio-brand span {
+  color: var(--color-ink-2);
+  font-size: 12px;
 }

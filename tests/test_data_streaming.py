@@ -4,16 +4,16 @@ import json
 
 import pytest
 
-from nanoforge.data.dataset import PackedMemmapDataset
-from nanoforge.data.formats import detect_format, inspect_dataset, iter_dataset_records
-from nanoforge.data.modes import encode_training_record
-from nanoforge.data.packing import build_packed_dataset_streaming
-from nanoforge.data.tokenizer import (
+from deskbison.data.dataset import PackedMemmapDataset
+from deskbison.data.formats import detect_format, inspect_dataset, iter_dataset_records
+from deskbison.data.modes import encode_training_record
+from deskbison.data.packing import build_packed_dataset_streaming
+from deskbison.data.tokenizer import (
     ByteTokenizer,
     iter_tokenizer_training_texts,
     train_bpe_tokenizer,
 )
-from nanoforge.data.tokenizer_metrics import evaluate_tokenizer
+from deskbison.data.tokenizer_metrics import evaluate_tokenizer
 
 
 def test_jsonl_records_stream(tmp_path):
@@ -88,7 +88,7 @@ def test_parquet_reader_extracts_text_column_without_binary_tokenization(tmp_pat
 
 
 def test_chat_mode_masks_user_tokens_and_trains_assistant_tokens():
-    from nanoforge.data.formats import DatasetRecord
+    from deskbison.data.formats import DatasetRecord
 
     tokenizer = ByteTokenizer()
     record = DatasetRecord("<|user|>\nName?\n<|assistant|>\nNajwan.\n", "memory.jsonl", {"mode": "chat"})

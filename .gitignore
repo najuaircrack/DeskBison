@@ -11,7 +11,9 @@ __pycache__/
 .opencode/
 .unlazy/
 .unlazy-hook-state.json
+.deskbison/
 .latticekin/
+.work/
 
 # Virtual environments
 .venv/
@@ -85,8 +87,8 @@ generated/
 .env
 .env.local
 
-# Frontend dependencies and build output
-web/node_modules/
+# Development tools and frontend build output
+node_modules/
 web/dist/
 
 # Keep the frontend manifests: they are required to rebuild the web UI.

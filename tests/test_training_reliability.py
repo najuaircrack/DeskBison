@@ -12,14 +12,14 @@ pytestmark = pytest.mark.skipif(
 def test_checkpoint_hash_and_schema_roundtrip(tmp_path):
     import torch
 
-    from nanoforge.config import ModelConfig, NanoforgeConfig
-    from nanoforge.model.transformer import NanoforgeForCausalLM
-    from nanoforge.training.checkpoint import load_checkpoint, save_checkpoint, verify_checkpoint
+    from deskbison.config import DeskBisonConfig, ModelConfig
+    from deskbison.model.transformer import DeskBisonForCausalLM
+    from deskbison.training.checkpoint import load_checkpoint, save_checkpoint, verify_checkpoint
 
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=32, max_seq_len=8, d_model=16, n_layers=1, n_heads=2)
     )
-    model = NanoforgeForCausalLM(cfg.model)
+    model = DeskBisonForCausalLM(cfg.model)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
     path = tmp_path / "ckpt.pt"
     save_checkpoint(path, model, optimizer, cfg, step=3, val_loss=1.25)
@@ -38,7 +38,7 @@ def test_checkpoint_hash_and_schema_roundtrip(tmp_path):
 def test_health_monitor_reports_entropy_and_optimizer_stats():
     import torch
 
-    from nanoforge.training.health import TrainingHealthMonitor
+    from deskbison.training.health import TrainingHealthMonitor
 
     model = torch.nn.Linear(4, 8)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)

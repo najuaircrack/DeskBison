@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "id": "web-ui",
+  "title": "React studio workflows",
+  "files": [
+    "web/src/**/*.tsx",
+    "web/src/**/*.css"
+  ],
+  "example": "web/src/pages/Operator.tsx",
+  "companions": [
+    "web/src/lib/ui.tsx",
+    "web/src/index.css",
+    "web/src/lib/api.ts",
+    "web/src/operator.test.tsx"
+  ],
+  "why": "The studio makes long-running local jobs, approvals and failures visible. Controls must reflect the state reported by the backend.",
+  "rules": [
+    "Reuse shared controls from web/src/lib/ui.tsx and theme tokens from web/src/index.css.",
+    "Use the API helpers and TanStack Query for server state. Keep pending, empty, error and recovery states explicit.",
+    "Preserve keyboard access, visible focus and the responsive studio layout.",
+    "Cover successful and failed interactions with Vitest and Testing Library."
+  ],
+  "avoid": [
+    "Embedding credentials or private data in UI fixtures",
+    "Presenting pending requests as completed or bypassing an approval step"
+  ],
+  "author": null,
+  "updatedAt": "2026-12-14T16:38:29.800Z"
+}

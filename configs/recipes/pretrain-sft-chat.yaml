@@ -1,5 +1,5 @@
 # Two-stage recipe: pretrain on raw text, then SFT into a chat model.
-# Run with:  nanoforge pipeline --config configs/recipes/pretrain-sft-chat.yaml
+# Run with:  deskbison pipeline --config configs/recipes/pretrain-sft-chat.yaml
 #
 # base_config supplies the shared model + defaults; each stage overlays only what changes.
 # Stage N automatically loads the best checkpoint weights from stage N-1 (fresh optimizer).

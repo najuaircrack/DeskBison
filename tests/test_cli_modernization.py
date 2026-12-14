@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from nanoforge.cli import main
+from deskbison.cli import main
 
 
 def test_validate_config_is_strict_by_default(tmp_path):
@@ -15,13 +15,13 @@ def test_validate_config_is_strict_by_default(tmp_path):
 
 
 def test_serving_cli_forwards_resource_and_auth_policy(monkeypatch):
-    import nanoforge.server
+    import deskbison.server
     captured = {}
-    monkeypatch.setenv("LATTICEKIN_TEST_API_KEY", "synthetic-key-123456789")
+    monkeypatch.setenv("DESKBISON_TEST_API_KEY", "synthetic-key-123456789")
     def serve(*args, **kwargs):
         captured.update(kwargs)
-    monkeypatch.setattr(nanoforge.server, "serve", serve)
-    main(["serve", "--checkpoint", "synthetic.pt", "--api-key-env", "LATTICEKIN_TEST_API_KEY",
+    monkeypatch.setattr(deskbison.server, "serve", serve)
+    main(["serve", "--checkpoint", "synthetic.pt", "--api-key-env", "DESKBISON_TEST_API_KEY",
           "--workspace", ".", "--max-concurrency", "3", "--request-timeout", "5"])
     assert captured["api_key"] == "synthetic-key-123456789"
     assert captured["max_concurrency"] == 3
@@ -29,12 +29,12 @@ def test_serving_cli_forwards_resource_and_auth_policy(monkeypatch):
 
 
 def test_adaptation_cli_invokes_real_config_contract(tmp_path, monkeypatch):
-    import nanoforge.training.pretrained
+    import deskbison.training.pretrained
     config = tmp_path / "adapt.json"
     config.write_text(json.dumps({"source": "local-base", "data_path": "public.jsonl",
                                  "output_dir": "output", "max_steps": 1}))
     captured = []
-    monkeypatch.setattr(nanoforge.training.pretrained, "train_pretrained",
+    monkeypatch.setattr(deskbison.training.pretrained, "train_pretrained",
                         lambda config: captured.append(config) or {"status": "completed"})
     main(["adapt", "--config", str(config)])
     assert captured[0].allow_network is False
@@ -42,13 +42,13 @@ def test_adaptation_cli_invokes_real_config_contract(tmp_path, monkeypatch):
 
 
 def test_native_sampling_controls_reach_generation(monkeypatch, capsys):
-    import nanoforge.cli
+    import deskbison.cli
     calls = []
     class Engine:
         def complete(self, prompt, tokens, sampling, stop_tokens, **kwargs):
             calls.append(sampling)
             return "result"
-    monkeypatch.setattr(nanoforge.cli, "_load_generation_engine", lambda args: Engine())
+    monkeypatch.setattr(deskbison.cli, "_load_generation_engine", lambda args: Engine())
     main(["generate", "--checkpoint", "synthetic", "--sampler", "contrastive",
           "--contrastive-top-k", "3"])
     assert calls[0].sampler == "contrastive"
@@ -57,14 +57,14 @@ def test_native_sampling_controls_reach_generation(monkeypatch, capsys):
 
 
 def test_chat_keeps_causal_multiturn_history(monkeypatch):
-    import nanoforge.cli
+    import deskbison.cli
     prompts = iter(["first", "second", ""])
     calls = []
     class Engine:
         def chat_stream(self, messages, *args, **kwargs):
             calls.append(list(messages))
             yield "answer"
-    monkeypatch.setattr(nanoforge.cli, "_load_generation_engine", lambda args: Engine())
+    monkeypatch.setattr(deskbison.cli, "_load_generation_engine", lambda args: Engine())
     monkeypatch.setattr("builtins.input", lambda text: next(prompts))
     main(["chat", "--checkpoint", "synthetic"])
     assert calls[0] == [("user", "first")]
@@ -106,15 +106,15 @@ def test_project_run_reports_tool_policy_denial(tmp_path, capsys):
 
 
 def test_native_json_grammar_reaches_generation(monkeypatch):
-    import nanoforge.cli
-    from nanoforge.data.tokenizer import ByteTokenizer
+    import deskbison.cli
+    from deskbison.data.tokenizer import ByteTokenizer
     calls = []
     class Engine:
         tokenizer = ByteTokenizer()
         def complete(self, *args, **kwargs):
             calls.append(kwargs)
             return "{}"
-    monkeypatch.setattr(nanoforge.cli, "_load_generation_engine", lambda args: Engine())
+    monkeypatch.setattr(deskbison.cli, "_load_generation_engine", lambda args: Engine())
     main(["generate", "--checkpoint", "synthetic", "--grammar", "json"])
     assert calls[0]["constraint"].is_accepting(Engine.tokenizer.encode("{}"))
 
@@ -135,3 +135,23 @@ def test_compare_reports_rejects_candidate_regressions(tmp_path, capsys):
     assert error.value.code == 1
     assert json.loads(capsys.readouterr().out)["candidates"][0]["regressions"] == ["case"]
 
+
+def test_json_grammar_rejects_imported_engines_before_loading():
+    with pytest.raises(ValueError, match="native --checkpoint"):
+        main(["generate", "--model", "example", "--grammar", "json"])
+
+
+def test_compare_reports_accepts_matching_results_and_rejects_different_suites(tmp_path, capsys):
+    report = {"schema_version": 1, "report_type": "task_suite", "report_id": "baseline",
+              "suite_id": "example", "suite_fingerprint": "same-suite",
+              "cases": [{"case_id": "case", "status": "passed", "latency_ms": 1}],
+              "summary": {"pass_rate": 1.0}}
+    baseline, candidate = tmp_path / "baseline.json", tmp_path / "candidate.json"
+    baseline.write_text(json.dumps(report))
+    candidate.write_text(json.dumps({**report, "report_id": "candidate"}))
+    command = ["compare-evaluations", str(baseline), str(candidate)]
+    main(command)
+    assert json.loads(capsys.readouterr().out)["candidates"][0]["thresholds_passed"] is True
+    candidate.write_text(json.dumps({**report, "suite_fingerprint": "different"}))
+    with pytest.raises(ValueError, match="different suite"):
+        main(command)

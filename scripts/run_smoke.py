@@ -12,17 +12,17 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from make_public_fixtures import write_fixtures  # noqa: E402
 
-from nanoforge.config import (  # noqa: E402
+from deskbison.config import (  # noqa: E402
     DataConfig,
+    DeskBisonConfig,
     ModelConfig,
-    NanoforgeConfig,
     TrainConfig,
     save_config,
 )
-from nanoforge.data.dataset import PackedMemmapDataset, build_packed_dataset  # noqa: E402
-from nanoforge.data.tokenizer import ByteTokenizer  # noqa: E402
-from nanoforge.evaluation.metrics import evaluate_checkpoint  # noqa: E402
-from nanoforge.training.trainer import Trainer  # noqa: E402
+from deskbison.data.dataset import PackedMemmapDataset, build_packed_dataset  # noqa: E402
+from deskbison.data.tokenizer import ByteTokenizer  # noqa: E402
+from deskbison.evaluation.metrics import evaluate_checkpoint  # noqa: E402
+from deskbison.training.trainer import Trainer  # noqa: E402
 
 
 def run_smoke(out_dir: str | Path, *, steps: int = 3) -> dict:
@@ -35,7 +35,7 @@ def run_smoke(out_dir: str | Path, *, steps: int = 3) -> dict:
     packed = out / "packed"
     build_packed_dataset([source], packed, ByteTokenizer(), val_fraction=0.25,
                          seq_len=64, mode="fim", loss_masking="none", seed=42)
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=260, d_model=32, n_layers=2, n_heads=4, n_kv_heads=2,
                           max_seq_len=64, ffn_hidden_mult=2, use_flash=False),
         training=TrainConfig(run_name="public-smoke", output_dir=str(out / "run"), seed=42,

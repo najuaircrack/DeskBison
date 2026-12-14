@@ -63,7 +63,7 @@ export default function Dashboard() {
   const running = (jobsQuery.data?.jobs ?? []).some((job: any) => !job.done && job.run_dir && job.run_dir.replace(/\\/g, '/') === runPath?.replace(/\\/g, '/'))
 
   return (
-    <div style={{ padding: 28 }}>
+    <div className="dashboard-page">
       <PageHeader
         title="Dashboard"
         subtitle={
@@ -82,7 +82,7 @@ export default function Dashboard() {
       {metricsError && <div role="alert">Metrics unavailable: {errorMessage(metricsError)}</div>}
 
       {/* Gauges */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
+      <div className="dashboard-grid dashboard-gauges">
         <Card style={{ display: 'flex', justifyContent: 'center', padding: 14 }}>
           <Gauge label="Progress" value={s.progress ?? 0} max={1}
             display={s.progress != null ? fmtPct(s.progress, 0) : '—'} color="var(--color-accent)" />
@@ -102,7 +102,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stat strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12, marginBottom: 16 }}>
+      <div className="dashboard-grid dashboard-stats">
         <Stat label="Step" value={fmtInt(s.step)} sub={s.max_steps ? `of ${fmtInt(s.max_steps)}` : undefined} color="var(--color-accent)" />
         <Stat label="Val loss" value={fmt(s.val_loss, 4)} sub={s.best_val_loss != null ? `best ${fmt(s.best_val_loss, 4)}` : undefined} color="var(--color-warn)" />
         <Stat label="Perplexity" value={fmt(s.perplexity, 2)} />
@@ -112,12 +112,12 @@ export default function Dashboard() {
       </div>
 
       {/* Charts */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+      <div className="dashboard-grid dashboard-charts">
         <AreaMetric data={rows.slice(-300)} dataKey="loss" color="var(--color-neg)" label="Train loss" />
         <AreaMetric data={valRows.slice(-120)} dataKey="val_loss" color="var(--color-warn)" label="Val loss" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+      <div className="dashboard-grid dashboard-charts">
         <AreaMetric data={rows.slice(-300)} dataKey="tokens_per_sec" color="var(--color-pos)" label="Throughput (tok/s)" />
         <Card>
           <CardTitle>Grad norm & entropy</CardTitle>
@@ -135,7 +135,7 @@ export default function Dashboard() {
       </div>
 
       {/* Architecture + checkpoints + runs */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+      <div className="dashboard-grid dashboard-details">
         <Card>
           <CardTitle><span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Layers size={13} /> Architecture</span></CardTitle>
           {cfg?.model ? <ArchFlow cfg={cfg} /> : <Empty>No config loaded for this run.</Empty>}

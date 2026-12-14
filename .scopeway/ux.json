@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "designSystem": {
+    "goldenComponent": "web/src/lib/ui.tsx",
+    "brandIdentity": {
+      "accentHue": "Use --color-accent (#6d8bff) on the dark studio surfaces.",
+      "fontPairing": "Use --font-sans for controls and --font-mono for code, metrics and logs.",
+      "cornerPersonality": "Reuse --radius-ui (10px) for cards and controls."
+    },
+    "primaryActionRule": "Keep the current job state and available actions visible together.",
+    "notes": "Reuse the studio-split and studio-layout breakpoints in web/src/index.css. Check keyboard focus and narrow screens."
+  },
+  "psychologyPrinciples": [
+    "Label fields and show a specific recovery action when a request fails.",
+    "Distinguish pending, cancelled and completed operations. Keep approval decisions explicit."
+  ],
+  "requiredStates": [
+    "empty",
+    "loading",
+    "error",
+    "mobile"
+  ],
+  "bannedPatterns": [
+    {
+      "id": "generic-purple-gradient",
+      "pattern": "bg-gradient-to-[a-z]+\\s+[^\"'`]*(?:purple|indigo|violet|fuchsia)",
+      "reason": "Use the existing studio palette."
+    },
+    {
+      "id": "lorem-ipsum",
+      "pattern": "lorem\\s+ipsum",
+      "reason": "Never ship Lorem Ipsum placeholder text; use real domain copy."
+    },
+    {
+      "id": "browser-alert",
+      "pattern": "\\b(?:window\\.)?(?:alert|confirm|prompt)\\s*\\(",
+      "reason": "Use in-app accessible feedback/dialogs instead of blocking browser alerts."
+    },
+    {
+      "id": "unfinished-todo-comment",
+      "pattern": "(?://|/\\*|<!--)\\s*(?:TODO|FIXME)\\b",
+      "reason": "Resolve unfinished TODO/FIXME comments before finishing UI work."
+    }
+  ]
+}

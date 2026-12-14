@@ -21,7 +21,7 @@ describe('operator actions, approvals and persisted trace', () => {
       if (url.startsWith('/api/projects/context')) return response({ files: [{ path: 'synthetic.txt', sha256: 'synthetic-hash', text: 'SYNTHETIC_CONTEXT', truncated: false }] })
       if (url === '/api/agent/runs') return response({ run_id: 'synthetic-run' })
       if (url === '/api/agent/runs/synthetic-run/approve') { approved = body.approved; return response({ ok: true }) }
-      if (url === '/api/agent/runs/synthetic-run') return response({ run: { run_id: 'synthetic-run', project_path: 'synthetic.project.json', state: approved ? 'completed' : 'waiting_approval', done: approved, pending_approvals: approved ? [] : [{ approval_id: 'synthetic-approval', tool: 'repo.apply_patch', arguments: { path: 'synthetic.txt', content: 'CHANGE' } }], result: approved ? { answer: 'SYNTHETIC_RESULT' } : null, resources: { steps_used: 1 } } })
+      if (url === '/api/agent/runs/synthetic-run') return response({ run: { run_id: 'synthetic-run', project_path: 'synthetic.project.json', state: approved ? 'completed' : 'waiting_approval', done: approved, pending_approvals: approved ? [] : [{ approval_id: 'synthetic-approval', tool: 'repo.apply_patch', arguments: { path: 'synthetic.txt', expected_sha256: 'synthetic-hash', replacement_text: 'CHANGE' } }], result: approved ? { answer: 'SYNTHETIC_RESULT' } : null, resources: { steps_used: 1 } } })
       if (url === '/api/agent/replay') return response({ replay: { status: 'completed', answer: 'REPLAY_RESULT', actions: [] } })
       if (url.endsWith('/trace')) return response({ events: [{ sequence: 0, stage: 'request', status: 'accepted', event: 'run', data: { redacted: true } }] })
       return response({ ok: true })
@@ -33,7 +33,7 @@ describe('operator actions, approvals and persisted trace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview context' }))
     expect(await screen.findByText(/SYNTHETIC_CONTEXT/)).toBeTruthy()
     fireEvent.change(screen.getByRole('textbox', { name: 'Agent request' }), { target: { value: 'Change the synthetic fixture' } })
-    const actions = [{ schema_version: 1, type: 'tool_call', name: 'repo.apply_patch', arguments: { path: 'synthetic.txt', content: 'CHANGE' } }, { schema_version: 1, type: 'final', content: 'done' }]
+    const actions = [{ schema_version: 1, type: 'tool_call', name: 'repo.apply_patch', arguments: { path: 'synthetic.txt', expected_sha256: 'synthetic-hash', replacement_text: 'CHANGE' } }, { schema_version: 1, type: 'final', content: 'done' }]
     fireEvent.change(screen.getByRole('textbox', { name: 'Manual action sequence (JSON)' }), { target: { value: JSON.stringify(actions) } })
     fireEvent.click(screen.getByRole('button', { name: 'Start agent' }))
     const approval = await screen.findByRole('button', { name: 'Approve action' })
@@ -94,10 +94,23 @@ describe('evaluation and artifact service contracts', () => {
     await waitFor(() => expect(compared[0]).toEqual({ report_paths: ['report-a.json', 'report-b.json'] }))
     expect(await screen.findByText(/score_delta/)).toBeTruthy()
   })
-  it('shows recorded artifact provenance without inventing missing governance', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({ artifacts: [{ path: 'synthetic.manifest.json', manifest: { schema_version: 1, kind: 'checkpoint', artifact_id: 'synthetic-id', content_fingerprint: 'synthetic-fingerprint', parents: ['synthetic-parent'] } }] })))
+  it('distinguishes loading a catalog, a failed request and a successful empty result', async () => {
+    let finish!: (value: Response) => void
+    const pending = new Promise<Response>(resolve => { finish = resolve })
+    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(pending).mockResolvedValue(response({ artifacts: [] })))
     mount(<Artifacts />)
-    fireEvent.click(await screen.findByRole('button', { name: /synthetic.manifest.json/ }))
+    expect(screen.getByRole('status').textContent).toContain('Loading artifacts')
+    expect(screen.queryByText('No matching manifests.')).toBeNull()
+    finish(response({ ok: false, error: 'Catalog unavailable' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Catalog unavailable')
+    expect(screen.queryByText('No matching manifests.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh artifacts' }))
+    expect(await screen.findByText('No matching manifests.')).toBeTruthy()
+  })
+  it('shows recorded artifact provenance without inventing missing governance', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ artifacts: [{ path: 'synthetic.manifest.json', manifest: { schema_version: 1, artifact_kind: 'checkpoint', artifact_id: 'synthetic-id', content_fingerprint: 'synthetic-fingerprint', parents: ['synthetic-parent'] } }] })))
+    mount(<Artifacts />)
+    fireEvent.click(await screen.findByRole('button', { name: /checkpoint.*synthetic.manifest.json/ }))
     expect(screen.getAllByText('Not recorded').length).toBe(2)
     expect(screen.getAllByText(/synthetic-fingerprint/).length).toBeGreaterThan(0)
     expect(screen.getByText(/synthetic-parent/)).toBeTruthy()

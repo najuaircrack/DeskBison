@@ -1,19 +1,20 @@
 import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LayoutDashboard, MessageSquare, Database, Cpu, FileCode2, Box, Activity, SlidersHorizontal } from 'lucide-react'
-import Dashboard from './pages/Dashboard'
-import Chat from './pages/Chat'
-import Data from './pages/Data'
-import Train from './pages/Train'
-import Configs from './pages/Configs'
-import ConfigBuilder from './pages/ConfigBuilder'
-import Models from './pages/Models'
-import System from './pages/System'
-import Operator from './pages/Operator'
-import Evaluations from './pages/Evaluations'
-import Artifacts from './pages/Artifacts'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { getAuthToken, setAuthToken } from './lib/api'
+
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Chat = lazy(() => import('./pages/Chat'))
+const Data = lazy(() => import('./pages/Data'))
+const Train = lazy(() => import('./pages/Train'))
+const Configs = lazy(() => import('./pages/Configs'))
+const ConfigBuilder = lazy(() => import('./pages/ConfigBuilder'))
+const Models = lazy(() => import('./pages/Models'))
+const System = lazy(() => import('./pages/System'))
+const Operator = lazy(() => import('./pages/Operator'))
+const Evaluations = lazy(() => import('./pages/Evaluations'))
+const Artifacts = lazy(() => import('./pages/Artifacts'))
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } })
 
@@ -43,21 +44,9 @@ function Sidebar() {
       display: 'flex', flexDirection: 'column',
       position: 'fixed', top: 0, left: 0, zIndex: 50,
     }}>
-      {/* Logo */}
-      <div style={{ padding: '16px 14px 14px', borderBottom: '1px solid var(--color-line)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <div style={{
-            width: 28, height: 28, borderRadius: 7, flexShrink: 0,
-            background: 'var(--color-accent)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 13, fontWeight: 800, color: 'var(--color-accent-ink)',
-            letterSpacing: '-0.5px',
-          }}>L</div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: '-0.3px' }}>Latticekin</div>
-            <div style={{ fontSize: 11, color: 'var(--color-ink-3)', marginTop: 1 }}>Local Studio</div>
-          </div>
-        </div>
+      <div className="studio-brand">
+        <img src="/favicon.svg" width="40" height="40" alt="" />
+        <div><strong>DeskBison</strong><span>Studio</span></div>
       </div>
 
       {/* Nav */}
@@ -87,7 +76,7 @@ function Sidebar() {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       }}>
         <button type="button" className="btn" onClick={() => setShowAccess(value => !value)} aria-expanded={showAccess}>Server access</button>
-        <span style={{ fontFamily: 'var(--font-mono)' }}>v0.1</span>
+        <span style={{ fontFamily: 'var(--font-mono)' }}>v0.1.0</span>
       </div>
       {showAccess && <form onSubmit={event => { event.preventDefault(); setAuthToken(token); qc.invalidateQueries(); setShowAccess(false) }} style={{ padding: 12 }}>
         <label style={{ fontSize: 12 }}>Server access token<input className="input" type="password" autoComplete="off" value={token} onChange={event => setToken(event.target.value)} /></label>
@@ -113,19 +102,21 @@ export default function App() {
     <QueryClientProvider client={qc}>
       <BrowserRouter>
         <Layout>
-          <Routes>
-            <Route path="/operator" element={<Operator />} />
-            <Route path="/evaluations" element={<Evaluations />} />
-            <Route path="/artifacts" element={<Artifacts />} />
-            <Route path="/"        element={<Dashboard />} />
-            <Route path="/train"   element={<Train />} />
-            <Route path="/builder" element={<ConfigBuilder />} />
-            <Route path="/chat"    element={<Chat />} />
-            <Route path="/data"    element={<Data />} />
-            <Route path="/configs" element={<Configs />} />
-            <Route path="/models"  element={<Models />} />
-            <Route path="/system"  element={<System />} />
-          </Routes>
+          <Suspense fallback={<p role="status" style={{ padding: 28 }}>Loading view…</p>}>
+            <Routes>
+              <Route path="/operator" element={<Operator />} />
+              <Route path="/evaluations" element={<Evaluations />} />
+              <Route path="/artifacts" element={<Artifacts />} />
+              <Route path="/"        element={<Dashboard />} />
+              <Route path="/train"   element={<Train />} />
+              <Route path="/builder" element={<ConfigBuilder />} />
+              <Route path="/chat"    element={<Chat />} />
+              <Route path="/data"    element={<Data />} />
+              <Route path="/configs" element={<Configs />} />
+              <Route path="/models"  element={<Models />} />
+              <Route path="/system"  element={<System />} />
+            </Routes>
+          </Suspense>
         </Layout>
       </BrowserRouter>
     </QueryClientProvider>

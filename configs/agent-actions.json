@@ -1,0 +1,13 @@
+[
+  {
+    "schema_version": 1,
+    "type": "tool_call",
+    "name": "repo.list_files",
+    "arguments": { "pattern": "*.yaml", "max_entries": 8 }
+  },
+  {
+    "schema_version": 1,
+    "type": "final",
+    "content": "See the file listing in the first observation."
+  }
+]

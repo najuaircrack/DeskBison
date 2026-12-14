@@ -8,14 +8,14 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-from nanoforge.export.gguf import collect_export_tensors, export_gguf, load_nanoforge_gguf
-from nanoforge.model.lora import LoRALinear, merge_lora
-from nanoforge.model.transformer import build_model
-from nanoforge.quantization import prepare_inference_model
-from nanoforge.training.distillation import distillation_loss
-from nanoforge.training.dpo_trainer import DPOTrainer, PreferenceDataset
-from nanoforge.training.preferences import sequence_logprob
+from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+from deskbison.export.gguf import collect_export_tensors, export_gguf, load_deskbison_gguf
+from deskbison.model.lora import LoRALinear, merge_lora
+from deskbison.model.transformer import build_model
+from deskbison.quantization import prepare_inference_model
+from deskbison.training.distillation import distillation_loss
+from deskbison.training.dpo_trainer import DPOTrainer, PreferenceDataset
+from deskbison.training.preferences import sequence_logprob
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -26,8 +26,8 @@ def bounded_cpu_threads():
     torch.set_num_threads(previous)
 
 
-def tiny_config(tmp_path: Path, steps: int = 2) -> NanoforgeConfig:
-    return NanoforgeConfig(
+def tiny_config(tmp_path: Path, steps: int = 2) -> DeskBisonConfig:
+    return DeskBisonConfig(
         model=ModelConfig(vocab_size=260, max_seq_len=16, d_model=16, n_layers=1, n_heads=2),
         training=TrainConfig(
             output_dir=str(tmp_path / "out"),
@@ -99,7 +99,7 @@ def test_lora_merge_preserves_output_and_does_not_mutate():
 
 def test_int8_quantizes_custom_attention_and_rejects_unavailable():
     model = build_model(
-        NanoforgeConfig(
+        DeskBisonConfig(
             model=ModelConfig(vocab_size=32, max_seq_len=8, d_model=16, n_layers=1, n_heads=2)
         )
     )
@@ -116,7 +116,7 @@ def test_int8_quantizes_custom_attention_and_rejects_unavailable():
 
 
 def test_export_preserves_output_and_adapter_reload(tmp_path):
-    config = NanoforgeConfig(
+    config = DeskBisonConfig(
         model=ModelConfig(
             vocab_size=260,
             max_seq_len=8,
@@ -135,7 +135,7 @@ def test_export_preserves_output_and_adapter_reload(tmp_path):
     assert all("lora_" not in key for key in tensors)
     path = tmp_path / "model.gguf"
     export_gguf(model, config, path)
-    restored, restored_config, tokenizer = load_nanoforge_gguf(path)
+    restored, restored_config, tokenizer = load_deskbison_gguf(path)
     ids = torch.tensor([[1, 5, 6]])
     assert torch.allclose(model(ids).logits, restored(ids).logits, atol=1e-6)
     assert restored_config.model.lora_rank == 0
@@ -146,7 +146,7 @@ def test_export_preserves_output_and_adapter_reload(tmp_path):
 
 
 def test_preference_dataset_strict_validation_and_fingerprint(tmp_path):
-    from nanoforge.data.tokenizer import ByteTokenizer
+    from deskbison.data.tokenizer import ByteTokenizer
 
     path = prefs(tmp_path)
     dataset = PreferenceDataset(path, ByteTokenizer(), 16)
@@ -180,8 +180,8 @@ def test_dpo_accumulation_and_exact_resume(tmp_path):
 def test_pipeline_weights_only_runs_full_second_stage(tmp_path):
     import numpy as np
 
-    from nanoforge.config import save_config
-    from nanoforge.training.pipeline import PipelineRecipe, StageSpec, run_pipeline
+    from deskbison.config import save_config
+    from deskbison.training.pipeline import PipelineRecipe, StageSpec, run_pipeline
 
     packed = tmp_path / "packed"
     packed.mkdir()
@@ -221,7 +221,7 @@ def test_pipeline_weights_only_runs_full_second_stage(tmp_path):
 
 
 def test_import_registry_migrates_and_rejects_future(tmp_path):
-    from nanoforge.imports import ImportedModel, load_registry, save_registry
+    from deskbison.imports import ImportedModel, load_registry, save_registry
 
     path = tmp_path / "registry.json"
     legacy = {
@@ -243,7 +243,7 @@ def test_import_registry_migrates_and_rejects_future(tmp_path):
 
 
 def test_remote_import_requires_explicit_network():
-    from nanoforge.imports import load_imported_engine
+    from deskbison.imports import load_imported_engine
 
     with pytest.raises(ValueError, match="network"):
         load_imported_engine("example/model", allow_network=False)
@@ -257,7 +257,7 @@ def test_pretrained_lora_real_train_evaluate_reload(tmp_path):
     from tokenizers.pre_tokenizers import Whitespace
     from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
 
-    from nanoforge.training.pretrained import (
+    from deskbison.training.pretrained import (
         PretrainedAdaptationConfig,
         load_pretrained_adaptation,
         train_pretrained,
@@ -320,8 +320,8 @@ def test_pretrained_lora_real_train_evaluate_reload(tmp_path):
     model, restored_tokenizer, manifest = load_pretrained_adaptation(tmp_path / "adapted")
     assert model.config.vocab_size == len(restored_tokenizer) and manifest["method"] == "lora"
     assert report["trainable_parameters"] < report["total_parameters"]
-    from nanoforge.generation.sampling import SamplingConfig
-    from nanoforge.imports import load_imported_engine
+    from deskbison.generation.sampling import SamplingConfig
+    from deskbison.imports import load_imported_engine
 
     engine = load_imported_engine(str(tmp_path / "adapted"))
     first = engine.complete("Q 0", 2, SamplingConfig(deterministic=True), [], min_new_tokens=1)
@@ -350,7 +350,7 @@ def test_pretrained_lora_real_train_evaluate_reload(tmp_path):
 def test_import_registry_concurrent_updates_do_not_disappear(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 
-    from nanoforge.imports import import_model, load_registry
+    from deskbison.imports import import_model, load_registry
 
     registry = tmp_path / "imports.json"
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -370,7 +370,7 @@ def test_import_registry_concurrent_updates_do_not_disappear(tmp_path):
 def test_gguf_deterministic_and_cancellation_contract():
     import threading
 
-    from nanoforge.imports import LlamaCppEngine
+    from deskbison.imports import LlamaCppEngine
 
     engine = object.__new__(LlamaCppEngine)
     arguments = {}
@@ -381,7 +381,7 @@ def test_gguf_deterministic_and_cancellation_contract():
         yield {"choices": [{"text": "second"}]}
 
     engine.model, engine._lock = generate, threading.Lock()
-    from nanoforge.generation.sampling import SamplingConfig
+    from deskbison.generation.sampling import SamplingConfig
 
     assert engine.complete("test", sampling=SamplingConfig(deterministic=True)) == "firstsecond"
     assert arguments["temperature"] == 0
@@ -396,8 +396,8 @@ def test_onnx_stream_sampling_stop_and_cancellation_contract():
 
     import numpy as np
 
-    from nanoforge.generation.sampling import SamplingConfig
-    from nanoforge.imports import OnnxRuntimeEngine
+    from deskbison.generation.sampling import SamplingConfig
+    from deskbison.imports import OnnxRuntimeEngine
 
     class Tokenizer:
         eos_token_id = 7
@@ -435,10 +435,10 @@ def test_real_onnx_export_dynamic_lengths_and_native_tokenizer(tmp_path):
     ort = pytest.importorskip("onnxruntime")
     import numpy as np
 
-    from nanoforge.export.onnx import export_onnx
-    from nanoforge.imports import load_imported_engine
+    from deskbison.export.onnx import export_onnx
+    from deskbison.imports import load_imported_engine
 
-    config = NanoforgeConfig(
+    config = DeskBisonConfig(
         model=ModelConfig(vocab_size=260, max_seq_len=16, d_model=16, n_layers=1, n_heads=2),
         data=DataConfig(tokenizer_type="byte"),
     )
@@ -455,13 +455,19 @@ def test_real_onnx_export_dynamic_lengths_and_native_tokenizer(tmp_path):
     engine = load_imported_engine(str(path))
     assert engine.tokenizer.vocab_size == 260
     assert isinstance(engine.complete("A", max_new_tokens=2), str)
+    # Native generation prefixes one BOS token, including for a non-empty prompt.
+    assert engine.last_usage["prompt_tokens"] == 2
+    with pytest.raises(ValueError, match="exceeds ONNX model context"):
+        engine.complete("A" * 15, max_new_tokens=1)
+    assert isinstance(engine.complete("", max_new_tokens=1), str)
+    assert engine.last_usage["prompt_tokens"] == 1
 
 
 def test_distillation_can_load_a_larger_native_teacher(tmp_path):
     import numpy as np
 
-    from nanoforge.training.checkpoint import save_checkpoint
-    from nanoforge.training.distillation_trainer import DistillationTrainer
+    from deskbison.training.checkpoint import save_checkpoint
+    from deskbison.training.distillation_trainer import DistillationTrainer
 
     cfg = tiny_config(tmp_path, 1)
     cfg.data.seq_len = 8
@@ -480,7 +486,7 @@ def test_distillation_can_load_a_larger_native_teacher(tmp_path):
             )
         )
     cfg.data.train_path, cfg.data.val_path = str(packed / "train.bin"), str(packed / "val.bin")
-    teacher_config = NanoforgeConfig(
+    teacher_config = DeskBisonConfig(
         model=ModelConfig(vocab_size=260, max_seq_len=16, d_model=32, n_layers=2, n_heads=2),
         data=DataConfig(tokenizer_type="byte"),
     )
@@ -495,7 +501,7 @@ def test_distillation_can_load_a_larger_native_teacher(tmp_path):
 
 
 def test_registry_workspace_paths_preserve_backend_and_tokenizer(tmp_path):
-    from nanoforge.imports import ImportedModel, resolve_imported_model, save_registry
+    from deskbison.imports import ImportedModel, resolve_imported_model, save_registry
 
     registry = tmp_path / "workspace" / "models" / "imports.json"
     save_registry(
@@ -510,3 +516,40 @@ def test_registry_workspace_paths_preserve_backend_and_tokenizer(tmp_path):
     assert entry.backend == "onnxruntime"
     assert entry.source == str(registry.parent.parent / "models/model.onnx")
     assert entry.tokenizer == str(registry.parent.parent / "models/tokenizer")
+
+
+def test_unavailable_backend_features_are_distinct_from_invalid_input(tmp_path):
+    from deskbison.errors import UnsupportedFeatureError
+    from deskbison.imports import LlamaCppEngine, OnnxRuntimeEngine, TransformersEngine
+    from deskbison.quantization import apply_quantization
+
+    model = torch.nn.Identity()
+    for backend in ("int4", "gptq", "awq"):
+        with pytest.raises(UnsupportedFeatureError, match=backend) as caught:
+            apply_quantization(model, backend)
+        assert isinstance(caught.value, NotImplementedError)
+    with pytest.raises(ValueError, match="Unknown"):
+        apply_quantization(model, "invalid")
+    for engine_type in (LlamaCppEngine, OnnxRuntimeEngine, TransformersEngine):
+        engine = object.__new__(engine_type)
+        with pytest.raises(UnsupportedFeatureError, match="grammar"):
+            list(engine.stream("prompt", constraint=object()))
+    config = tiny_config(tmp_path)
+    config.training.distributed_backend = "ddp"
+    with pytest.raises(UnsupportedFeatureError, match="DPO"):
+        DPOTrainer(config, prefs(tmp_path))
+
+
+def test_scheduler_contract_requires_a_learning_rate_method():
+    from deskbison.training.schedulers import (
+        LearningRateScheduler,
+        SchedulerConfig,
+        create_scheduler,
+    )
+
+    with pytest.raises(TypeError, match="abstract"):
+        LearningRateScheduler(SchedulerConfig(10, 2, 0.1))
+    for name in ("linear", "cosine", "constant"):
+        scheduler = create_scheduler(name, max_steps=10, warmup_steps=2, learning_rate=0.1)
+        assert scheduler(0) == pytest.approx(0.05)
+        assert scheduler(2) == pytest.approx(0.1)

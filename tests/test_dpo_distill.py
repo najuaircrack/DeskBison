@@ -36,8 +36,8 @@ def _make_tiny_dataset(tmp_path: Path, name: str, seq_len: int = 16, n_seqs: int
 
 
 def test_dpo_trainer_runs_and_saves(tmp_path: Path) -> None:
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-    from nanoforge.training.dpo_trainer import DPOTrainer
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+    from deskbison.training.dpo_trainer import DPOTrainer
 
     # Preference data
     pref = tmp_path / "prefs.jsonl"
@@ -49,7 +49,7 @@ def test_dpo_trainer_runs_and_saves(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=260, max_seq_len=32, d_model=32, n_layers=1, n_heads=2),
         training=TrainConfig(
             run_name="dpo",
@@ -72,12 +72,12 @@ def test_dpo_trainer_runs_and_saves(tmp_path: Path) -> None:
 
 
 def test_dpo_reference_is_frozen(tmp_path: Path) -> None:
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-    from nanoforge.training.dpo_trainer import DPOTrainer
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+    from deskbison.training.dpo_trainer import DPOTrainer
 
     pref = tmp_path / "prefs.jsonl"
     pref.write_text(json.dumps({"chosen": "yes", "rejected": "no"}) + "\n", encoding="utf-8")
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=260, max_seq_len=32, d_model=32, n_layers=1, n_heads=2),
         training=TrainConfig(run_name="dpo", output_dir=str(tmp_path / "out"), max_steps=1, micro_batch_size=1),
         data=DataConfig(train_path="x", val_path="x", seq_len=32, tokenizer_type="byte"),
@@ -87,11 +87,11 @@ def test_dpo_reference_is_frozen(tmp_path: Path) -> None:
 
 
 def test_distillation_trainer_runs(tmp_path: Path) -> None:
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-    from nanoforge.training.distillation_trainer import DistillationTrainer
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+    from deskbison.training.distillation_trainer import DistillationTrainer
 
     packed = _make_tiny_dataset(tmp_path, "packed")
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=256, max_seq_len=16, d_model=32, n_layers=1, n_heads=2),
         training=TrainConfig(
             run_name="distill",

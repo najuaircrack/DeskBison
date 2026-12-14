@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from nanoforge.data.formats import (
+from deskbison.data.formats import (
     _best_turn_field,
     _infer_row_mode,
     _looks_like_turn_list,

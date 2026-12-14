@@ -1,7 +1,9 @@
+import { readSession, writeSession } from './storage'
+
 type RequestOptions = { signal?: AbortSignal }
-const TOKEN_KEY = 'latticekin_api_token'
-export function getAuthToken() { return sessionStorage.getItem(TOKEN_KEY) ?? '' }
-export function setAuthToken(token: string) { token ? sessionStorage.setItem(TOKEN_KEY, token.trim()) : sessionStorage.removeItem(TOKEN_KEY) }
+const TOKEN_KEY = 'api_token'
+export function getAuthToken() { return readSession(TOKEN_KEY) ?? '' }
+export function setAuthToken(token: string) { writeSession(TOKEN_KEY, token.trim()) }
 export function authHeaders(extra: Record<string, string> = {}) { const token = getAuthToken(); return { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) } }
 export function errorMessage(error: unknown) { return error instanceof Error ? error.message : String(error) }
 async function responseError(res: Response) {

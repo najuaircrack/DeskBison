@@ -6,13 +6,13 @@ from unittest.mock import patch
 import pytest
 import torch
 
-from nanoforge.config import ModelConfig, MoEConfig
-from nanoforge.data.tokenizer import ByteTokenizer
-from nanoforge.generation.engine import GenerationEngine
-from nanoforge.generation.sampling import SamplingConfig
-from nanoforge.model.attention import CausalSelfAttention
-from nanoforge.model.rope import RotaryEmbedding, _scaled_positions
-from nanoforge.model.transformer import NanoforgeForCausalLM
+from deskbison.config import ModelConfig, MoEConfig
+from deskbison.data.tokenizer import ByteTokenizer
+from deskbison.generation.engine import GenerationEngine
+from deskbison.generation.sampling import SamplingConfig
+from deskbison.model.attention import CausalSelfAttention
+from deskbison.model.rope import RotaryEmbedding, _scaled_positions
+from deskbison.model.transformer import DeskBisonForCausalLM
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +33,7 @@ def small_config(**changes):
 
 @pytest.mark.parametrize("moe", [None, MoEConfig(num_experts=2, top_k=1)])
 def test_checkpointing_preserves_loss_auxiliary_and_every_gradient(moe):
-    plain = NanoforgeForCausalLM(small_config(moe=moe)).train()
+    plain = DeskBisonForCausalLM(small_config(moe=moe)).train()
     checked = copy.deepcopy(plain)
     checked.config.gradient_checkpointing = True
     checked.backbone.config.gradient_checkpointing = True
@@ -55,7 +55,7 @@ def test_checkpointing_preserves_loss_auxiliary_and_every_gradient(moe):
 
 @pytest.mark.parametrize("backend", ["manual", "sdpa", "chunked", "sparse", "paged"])
 def test_cached_attention_matches_full_across_multiple_evictions(backend):
-    from nanoforge.registry import ATTENTION_BACKENDS
+    from deskbison.registry import ATTENTION_BACKENDS
 
     config = small_config(attention_backend=backend, sliding_window=4)
     attention = ATTENTION_BACKENDS.create(backend, config).eval()
@@ -96,7 +96,7 @@ def test_rope_uses_one_bounded_growable_table():
 @pytest.mark.parametrize("ffn", ["rwkv_mixing", "mamba_selective_state"])
 @pytest.mark.parametrize("block", ["transformer", "parallel_residual"])
 def test_sequence_mixer_state_preserves_incremental_model_logits(ffn, block):
-    model = NanoforgeForCausalLM(small_config(ffn_type=ffn, block_type=block)).eval()
+    model = DeskBisonForCausalLM(small_config(ffn_type=ffn, block_type=block)).eval()
     ids = torch.randint(0, 260, (2, 11))
     with torch.no_grad():
         expected = model(ids).logits
@@ -110,7 +110,7 @@ def test_sequence_mixer_state_preserves_incremental_model_logits(ffn, block):
 
 
 def tiny_engine(**changes):
-    return GenerationEngine(NanoforgeForCausalLM(small_config(n_layers=1, **changes)),
+    return GenerationEngine(DeskBisonForCausalLM(small_config(n_layers=1, **changes)),
                             ByteTokenizer(), device="cpu")
 
 
@@ -142,15 +142,15 @@ def test_long_prompt_penalties_use_generated_history():
         observed.append(history.tolist())
         return torch.tensor([[69]], device=logits.device)
 
-    with patch("nanoforge.generation.engine.sample_next", side_effect=sample):
+    with patch("deskbison.generation.engine.sample_next", side_effect=sample):
         list(engine.generate_ids(list(range(4, 14)), 3, SamplingConfig(stop_on_repetition=False)))
     assert observed == [[], [69], [69, 69]]
 
 
 def test_manual_backend_does_not_call_sdpa_or_external_flash():
     attention = CausalSelfAttention(small_config(attention_backend="manual", use_flash=True)).eval()
-    with patch("nanoforge.model.attention.F.scaled_dot_product_attention") as sdpa:
-        with patch("nanoforge.model.attention._flash_attn_func") as flash:
+    with patch("deskbison.model.attention.F.scaled_dot_product_attention") as sdpa:
+        with patch("deskbison.model.attention._flash_attn_func") as flash:
             attention(torch.randn(1, 4, 32))
     sdpa.assert_not_called()
     flash.assert_not_called()
@@ -158,7 +158,7 @@ def test_manual_backend_does_not_call_sdpa_or_external_flash():
 
 @pytest.mark.parametrize("caches", [[], [None] * 4])
 def test_invalid_cache_count_rejected(caches):
-    model = NanoforgeForCausalLM(small_config())
+    model = DeskBisonForCausalLM(small_config())
     with pytest.raises(ValueError, match="cache"):
         model(torch.tensor([[4, 5]]), caches=caches, use_cache=True)
 
@@ -178,7 +178,7 @@ def test_non_rotary_attention_accepts_odd_head_dimension(position):
 
 
 def test_paged_cache_uses_blocks_and_matches_dense_attention():
-    from nanoforge.model.attention import PagedCausalSelfAttention, PagedKVCache
+    from deskbison.model.attention import PagedCausalSelfAttention, PagedKVCache
 
     config = small_config(attention_backend="paged")
     dense = CausalSelfAttention(config).eval()
@@ -206,7 +206,7 @@ def test_invalid_generation_inputs_fail_before_model_execution():
 @pytest.mark.parametrize("text", ['{}', '{"ok":true,"n":[1,-2.3e+4,null]}',
                                    '"\\u1234"', '"\u00e9\u4f60\U0001f642"'])
 def test_context_free_json_grammar_accepts_valid_json_with_unicode(text):
-    from nanoforge.generation.grammar import json_byte_grammar
+    from deskbison.generation.grammar import json_byte_grammar
 
     tokenizer = ByteTokenizer()
     grammar = json_byte_grammar(tokenizer)
@@ -219,14 +219,14 @@ def test_context_free_json_grammar_accepts_valid_json_with_unicode(text):
 
 @pytest.mark.parametrize("text", ['{"x":}', '[1,]', '{"x":01}', '"\\q"', '{"x":true false}'])
 def test_json_grammar_rejects_invalid_syntax(text):
-    from nanoforge.generation.grammar import json_byte_grammar
+    from deskbison.generation.grammar import json_byte_grammar
 
     grammar = json_byte_grammar(ByteTokenizer())
     assert not grammar.is_accepting(ByteTokenizer().encode(text))
 
 
 def test_grammar_enforces_actual_generation_and_fails_on_incomplete_budget():
-    from nanoforge.generation.grammar import TokenGrammar
+    from deskbison.generation.grammar import TokenGrammar
 
     engine = tiny_engine()
     expected = '{"ok":true}'
@@ -238,7 +238,7 @@ def test_grammar_enforces_actual_generation_and_fails_on_incomplete_budget():
 
 
 def test_context_free_recursive_and_nullable_rules_and_parser_budget():
-    from nanoforge.generation.grammar import TokenGrammar
+    from deskbison.generation.grammar import TokenGrammar
 
     grammar = TokenGrammar({"s": [(), (4, "s", 5, "s")]}, "s", eos_id=2)
     assert grammar.is_accepting([])
@@ -280,7 +280,7 @@ def test_contrastive_search_scores_hidden_state_candidates():
 
 
 def test_continuous_batch_forward_matches_independent_generations_and_admits_next_request():
-    from nanoforge.generation.continuous import ContinuousBatcher
+    from deskbison.generation.continuous import ContinuousBatcher
 
     engine = tiny_engine()
     sampling = SamplingConfig(mode="deterministic", stop_on_repetition=False)
@@ -306,7 +306,7 @@ def test_continuous_batch_forward_matches_independent_generations_and_admits_nex
 
 
 def test_continuous_batch_cancellation_and_resource_limits():
-    from nanoforge.generation.continuous import ContinuousBatcher
+    from deskbison.generation.continuous import ContinuousBatcher
 
     engine = tiny_engine()
     batcher = ContinuousBatcher(engine, max_active_requests=1, max_batch_tokens=6,
@@ -324,7 +324,7 @@ def test_continuous_batch_cancellation_and_resource_limits():
 
 
 def test_mirostat_versions_run_independent_entropy_control():
-    from nanoforge.generation.sampling import MirostatState, sample_next
+    from deskbison.generation.sampling import MirostatState, sample_next
 
     logits = torch.arange(12, dtype=torch.float32).neg().reshape(1, 1, 12)
     for version in (1, 2):
@@ -338,7 +338,7 @@ def test_mirostat_versions_run_independent_entropy_control():
 
 
 def test_no_valid_sampling_logits_raise_even_in_greedy_mode():
-    from nanoforge.generation.sampling import sample_next
+    from deskbison.generation.sampling import sample_next
 
     with pytest.raises(ValueError, match="continuation"):
         sample_next(torch.full((1, 1, 3), -torch.inf), torch.tensor([], dtype=torch.long),
@@ -346,7 +346,7 @@ def test_no_valid_sampling_logits_raise_even_in_greedy_mode():
 
 
 def test_hybrid_queries_use_real_global_and_local_masks():
-    from nanoforge.model.attention import HybridLocalGlobalCausalAttention
+    from deskbison.model.attention import HybridLocalGlobalCausalAttention
 
     config = small_config(sliding_window=2)
     config.hybrid_global_stride = 4
@@ -358,7 +358,7 @@ def test_hybrid_queries_use_real_global_and_local_masks():
 
 
 def test_paged_cache_has_multiple_bounded_pages_and_clone_isolation():
-    from nanoforge.model.attention import PagedKVCache
+    from deskbison.model.attention import PagedKVCache
 
     cache = PagedKVCache(max_length=9, page_size=3)
     cache.append(torch.randn(1, 2, 8, 4), torch.randn(1, 2, 8, 4))
@@ -370,7 +370,7 @@ def test_paged_cache_has_multiple_bounded_pages_and_clone_isolation():
 
 
 def test_moe_capacity_has_visible_training_overflow_and_no_inference_drop():
-    from nanoforge.model.moe import MoEFeedForward
+    from deskbison.model.moe import MoEFeedForward
 
     moe = MoEFeedForward(8, 16, MoEConfig(num_experts=2, top_k=1, capacity_factor=.5))
     with torch.no_grad():
@@ -384,7 +384,7 @@ def test_moe_capacity_has_visible_training_overflow_and_no_inference_drop():
 
 
 def test_observed_generation_resource_report_has_real_token_counts():
-    from nanoforge.benchmark import benchmark_generation
+    from deskbison.benchmark import benchmark_generation
 
     engine = tiny_engine()
     report = benchmark_generation(engine, "abc", 5, repeats=2, warmup_steps=0)
@@ -396,7 +396,7 @@ def test_observed_generation_resource_report_has_real_token_counts():
 
 
 def test_forward_benchmark_validates_context_and_restores_threads(tmp_path):
-    from nanoforge.benchmark import benchmark_forward
+    from deskbison.benchmark import benchmark_forward
 
     config = tmp_path / "bench.yaml"
     config.write_text("model:\n  vocab_size: 260\n  d_model: 32\n  n_layers: 1\n"
@@ -405,7 +405,7 @@ def test_forward_benchmark_validates_context_and_restores_threads(tmp_path):
     threads = torch.get_num_threads()
     report = benchmark_forward(config, steps=2, warmup_steps=1, device="cpu", cpu_threads=1)
     assert report["steps"] == 2 and report["tokens_per_sec"] > 0
-    assert report["params"] == sum(p.numel() for p in NanoforgeForCausalLM(
+    assert report["params"] == sum(p.numel() for p in DeskBisonForCausalLM(
         small_config(n_layers=1, max_seq_len=16, n_kv_heads=4)).parameters())
     assert torch.get_num_threads() == threads
     with pytest.raises(ValueError):
@@ -413,8 +413,8 @@ def test_forward_benchmark_validates_context_and_restores_threads(tmp_path):
 
 
 def test_stochastic_speculation_matches_target_distribution_with_bad_draft():
-    from nanoforge.model.attention import KVCache
-    from nanoforge.model.heads import ModelOutput
+    from deskbison.model.attention import KVCache
+    from deskbison.model.heads import ModelOutput
 
     class ConstantModel(torch.nn.Module):
         def __init__(self, probabilities):
@@ -445,7 +445,7 @@ def test_stochastic_speculation_matches_target_distribution_with_bad_draft():
 
 
 def test_tokenizer_identity_rejects_incompatible_special_ids():
-    from nanoforge.generation.speculative import tokenizer_identity
+    from deskbison.generation.speculative import tokenizer_identity
 
     first = ByteTokenizer()
     second = ByteTokenizer()
@@ -476,7 +476,7 @@ def test_stream_cooperative_interrupt_and_request_local_usage():
         calls += 1
         return calls > 2
 
-    with patch("nanoforge.generation.engine.sample_next", return_value=torch.tensor([[69]])):
+    with patch("deskbison.generation.engine.sample_next", return_value=torch.tensor([[69]])):
         text = "".join(engine.stream("abc", max_new_tokens=20,
                                     sampling=SamplingConfig(mode="deterministic", stop_on_repetition=False),
                                     stop_tokens=[], interrupt=interrupted, usage=usage))
@@ -496,7 +496,7 @@ def test_generation_deadline_and_invalid_wall_budget():
 
 
 def test_prefix_cache_budgets_and_lru_eviction():
-    engine = GenerationEngine(NanoforgeForCausalLM(small_config(n_layers=1)), ByteTokenizer(),
+    engine = GenerationEngine(DeskBisonForCausalLM(small_config(n_layers=1)), ByteTokenizer(),
                               "cpu", prefix_cache_max_entries=1, prefix_cache_max_bytes=100000)
     engine.cache_prefix("abc")
     first = next(iter(engine.prefix_cache))
@@ -508,7 +508,11 @@ def test_prefix_cache_budgets_and_lru_eviction():
 
 
 def test_generator_registry_wrappers_select_real_search_contracts():
-    from nanoforge.generation.sampling import beam_generate, contrastive_generate, top_k_top_p_generate
+    from deskbison.generation.sampling import (
+        beam_generate,
+        contrastive_generate,
+        top_k_top_p_generate,
+    )
 
     engine = tiny_engine()
     prompt = engine.tokenizer.encode("abc", add_bos=True)
@@ -537,7 +541,7 @@ def test_attention_entropy_is_opt_in_and_measured_on_a_bounded_query(window, exp
 
 
 def test_beam_complete_honors_context_free_grammar_and_default_stops():
-    from nanoforge.generation.grammar import TokenGrammar
+    from deskbison.generation.grammar import TokenGrammar
 
     engine = tiny_engine()
     grammar = TokenGrammar.choices(engine.tokenizer, ['{"ok":true}'], eos_id=engine.tokenizer.eos_id)
@@ -553,7 +557,7 @@ def test_sampling_configuration_rejects_wrong_types_and_nonfinite_values(values)
 
 
 def test_unigram_blocking_and_invalid_history_are_enforced():
-    from nanoforge.generation.sampling import sample_next
+    from deskbison.generation.sampling import sample_next
 
     logits = torch.tensor([[[1., 2., 3.]]])
     history = torch.tensor([2], dtype=torch.long)
@@ -572,7 +576,7 @@ def test_traced_logits_preserve_dynamic_sequence_lengths_across_tile_boundaries(
             super().__init__()
             config = small_config(n_layers=1, attention_backend=backend)
             config.attention_chunk_size = 4
-            self.model = NanoforgeForCausalLM(config).eval()
+            self.model = DeskBisonForCausalLM(config).eval()
 
         def forward(self, ids):
             return self.model(ids).logits

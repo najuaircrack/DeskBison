@@ -2,11 +2,13 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { get, post, errorMessage } from '../lib/api'
 import { Card, CardTitle, PageHeader, Button, Field, StatusText, Empty } from '../lib/ui'
+import { readSession, writeSession } from '../lib/storage'
+
 type Project = { name: string; provider_kind: string; model?: Record<string, any>; budgets?: Record<string, any>; resources?: { context_paths?: string[] }; enabled_tools?: string[]; capabilities?: string[]; approval_mode?: string }
 export default function Operator() {
   const [path, setPath] = useState('configs/project-example.yaml'), [savedPath, setSavedPath] = useState(''), [project, setProject] = useState<Project | null>(null)
   const [projectDraft, setProjectDraft] = useState(''), [tools, setTools] = useState<any[]>([]), [request, setRequest] = useState('')
-  const [actions, setActions] = useState('[]'), [runId, setRunId] = useState(() => sessionStorage.getItem('latticekin_agent_run') ?? '')
+  const [actions, setActions] = useState('[]'), [runId, setRunId] = useState(() => readSession('agent_run') ?? '')
   const [status, setStatus] = useState(''), [pending, setPending] = useState(false), [replay, setReplay] = useState<any>(null), [context, setContext] = useState<any>(null)
   const loadRevision = useRef(0), client = useQueryClient()
   const projects = useQuery({ queryKey: ['projects'], queryFn: () => get('/api/projects') })
@@ -30,7 +32,7 @@ export default function Operator() {
       if (project?.provider_kind === 'manual') { manual = JSON.parse(actions); if (!Array.isArray(manual) || !manual.length) throw new Error('Manual projects require a non-empty action array') }
       const result = await post('/api/agent/runs', { project_path: path.trim(), request: request.trim(), ...(manual ? { actions: manual } : {}) })
       if (typeof result.run_id !== 'string' || !result.run_id) throw new Error('Server returned no run identity')
-      setRunId(result.run_id); sessionStorage.setItem('latticekin_agent_run', result.run_id); setReplay(null); setStatus('Run started')
+      setRunId(result.run_id); writeSession('agent_run', result.run_id); setReplay(null); setStatus('Run started')
     })
   }
   async function decide(approvalId: string, approved: boolean) {
@@ -42,7 +44,7 @@ export default function Operator() {
   }
   return <div style={{ padding: 28 }}><PageHeader title="Agent operator" subtitle="Project context, structured actions, explicit approvals and recorded results." />
     <StatusText msg={status} />{projects.error && <div role="alert">{errorMessage(projects.error)}</div>}
-    <div className="studio-split" style={{ display: 'grid', gridTemplateColumns: 'minmax(260px,360px) minmax(320px,1fr)', gap: 14 }}>
+    <div className="studio-split operator-panels" style={{ display: 'grid', gridTemplateColumns: 'minmax(260px,360px) minmax(320px,1fr)', gap: 14 }}>
       <Card><CardTitle>Project</CardTitle><Field label="Project manifest path"><input className="input" disabled={pending} value={path} onChange={event => setPath(event.target.value)} /></Field>
         <Field label="Existing projects"><select className="select" defaultValue="" onChange={event => setPath(event.target.value)}><option value="">Choose a project…</option>{(projects.data?.projects ?? []).map((item: any) => <option key={item.path} value={item.path}>{item.name} · {item.provider_kind}</option>)}</select></Field>
         <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}><Button onClick={load} disabled={pending || !path.trim()}>Load project</Button><Button onClick={create} disabled={pending}>New project</Button></div>
@@ -60,7 +62,7 @@ export default function Operator() {
         <Button variant="primary" onClick={start} disabled={pending || !project || savedPath !== path.trim() || projectDraft !== JSON.stringify(project, null, 2) || !request.trim() || (!!runId && !run?.done)}>Start agent</Button>
         {runId && !run?.done && <Button onClick={() => perform(async () => { await post('/api/agent/runs/' + encodeURIComponent(runId) + '/cancel'); await runQuery.refetch(); setStatus('Cancellation requested') })} disabled={pending}>Cancel run</Button>}
       </Card>
-      {runQuery.error && <Card><StatusText msg={'Error: ' + errorMessage(runQuery.error)} /><Button onClick={() => { setRunId(''); sessionStorage.removeItem('latticekin_agent_run') }}>Clear disconnected monitor</Button></Card>}
+      {runQuery.error && <Card><StatusText msg={'Error: ' + errorMessage(runQuery.error)} /><Button onClick={() => { setRunId(''); writeSession('agent_run', null) }}>Clear disconnected monitor</Button></Card>}
       {run && <Card><CardTitle>Run {run.run_id} · {run.state}</CardTitle><small>Project: {run.project_path}</small>{run.error && <StatusText msg={'Error: ' + run.error} />}
         {(run.pending_approvals ?? []).map((approval: any) => <div key={approval.approval_id} style={{ border: '1px solid var(--color-warn)', padding: 14, marginBottom: 12 }}><strong>Approval required: {approval.tool}</strong><pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(approval.arguments, null, 2)}</pre><div style={{ display: 'flex', gap: 8 }}><Button variant="primary" disabled={pending} onClick={() => decide(approval.approval_id, true)}>Approve action</Button><Button disabled={pending} onClick={() => decide(approval.approval_id, false)}>Deny action</Button></div></div>)}
         {run.result?.answer && <div style={{ whiteSpace: 'pre-wrap' }}>{run.result.answer}</div>}

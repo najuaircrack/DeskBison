@@ -15,6 +15,8 @@
 !scripts/
 !scripts/**
 # Exclude local/private source-adjacent material even under allowlisted directories.
+**/.deskbison/**
+**/.latticekin/**
 **/__pycache__/**
 **/*.pyc
 **/*.egg-info/**
@@ -22,6 +24,7 @@
 **/.env.*
 configs/nashwa-*.yaml
 scripts/*nashwa*.py
+scripts/make_chat_data.py
 **/*.log
 **/*.pyd
 **/*.so

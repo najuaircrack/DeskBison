@@ -6,15 +6,15 @@ import json
 import os
 import threading
 import time
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
-from nanoforge.agent.project import build_project_runtime, load_project_manifest
-from nanoforge.agent.protocol import CancellationToken
-from nanoforge.agent.repository import FilePatch, RepositoryWorkspace
+from deskbison.agent.project import build_project_runtime, load_project_manifest
+from deskbison.agent.protocol import CancellationToken
+from deskbison.agent.repository import FilePatch, RepositoryWorkspace
 
 
 def test_patch_does_not_follow_predictable_staging_hardlink(tmp_path):
@@ -24,7 +24,7 @@ def test_patch_does_not_follow_predictable_staging_hardlink(tmp_path):
     target.write_bytes(b"old")
     outside = tmp_path / "outside.txt"
     outside.write_bytes(b"unrelated")
-    os.link(outside, root / ".main.py.nanoforge-patch.tmp")
+    os.link(outside, root / ".main.py.deskbison-patch.tmp")
     result = RepositoryWorkspace(root).apply_patch(
         FilePatch("main.py", hashlib.sha256(b"old").hexdigest(), "new")
     )
@@ -144,14 +144,14 @@ def test_project_resource_policy_and_identity(tmp_path):
 
 def test_tui_harness_runs_real_button_and_shows_observation(tmp_path):
     pytest.importorskip("textual")
-    from nanoforge.tui import NanoforgeApp
+    from deskbison.tui import DeskBisonApp
 
     project = tmp_path / "project.yaml"
     project.write_text("workspace_root: .\n")
     (tmp_path / "note.txt").write_text("visible synthetic observation")
 
     async def exercise():
-        app = NanoforgeApp(run_dir=str(tmp_path / "empty-run"), project=str(project))
+        app = DeskBisonApp(run_dir=str(tmp_path / "empty-run"), project=str(project))
         async with app.run_test(size=(160, 55)) as pilot:
             app.action_switch_screen("harness")
             await pilot.pause()
@@ -174,7 +174,7 @@ def test_tui_harness_runs_real_button_and_shows_observation(tmp_path):
 
 def test_tui_launch_button_updates_on_ui_thread(tmp_path, monkeypatch):
     pytest.importorskip("textual")
-    from nanoforge.tui import NanoforgeApp
+    from deskbison.tui import DeskBisonApp
 
     class NoProcessThread:
         def __init__(self, *args, **kwargs):
@@ -183,11 +183,11 @@ def test_tui_launch_button_updates_on_ui_thread(tmp_path, monkeypatch):
             pass
 
     async def exercise():
-        app = NanoforgeApp(run_dir=str(tmp_path / "empty-run"))
+        app = DeskBisonApp(run_dir=str(tmp_path / "empty-run"))
         async with app.run_test(size=(140, 40)) as pilot:
             app.action_switch_screen("launch")
             await pilot.pause()
-            monkeypatch.setattr("nanoforge.tui.threading", SimpleNamespace(Thread=NoProcessThread))
+            monkeypatch.setattr("deskbison.tui.threading", SimpleNamespace(Thread=NoProcessThread))
             app.screen._launch("train")
             assert "Starting train" in str(app.screen.query_one("#launch-status").render())
 
@@ -197,14 +197,14 @@ def test_tui_launch_button_updates_on_ui_thread(tmp_path, monkeypatch):
 @pytest.mark.parametrize("kind", ["native", "imported"])
 def test_real_local_model_factory_loads_only_in_isolated_worker(tmp_path, kind):
     torch = pytest.importorskip("torch")
-    from nanoforge.agent.harness import AgentHarness
-    from nanoforge.agent.project import build_project_provider
-    from nanoforge.config import ModelConfig, NanoforgeConfig
-    from nanoforge.model.transformer import build_model
-    from nanoforge.training.checkpoint import save_checkpoint
+    from deskbison.agent.harness import AgentHarness
+    from deskbison.agent.project import build_project_provider
+    from deskbison.config import DeskBisonConfig, ModelConfig
+    from deskbison.model.transformer import build_model
+    from deskbison.training.checkpoint import save_checkpoint
 
     torch.manual_seed(17)
-    config = NanoforgeConfig(model=ModelConfig(
+    config = DeskBisonConfig(model=ModelConfig(
         vocab_size=260, max_seq_len=2048, d_model=16, n_layers=1, n_heads=2, n_kv_heads=1
     ))
     model = build_model(config)
@@ -212,7 +212,7 @@ def test_real_local_model_factory_loads_only_in_isolated_worker(tmp_path, kind):
     if kind == "native":
         save_checkpoint(tmp_path / source, model, None, config, 0)
     else:
-        from nanoforge.export.gguf import export_gguf
+        from deskbison.export.gguf import export_gguf
         export_gguf(model, config, tmp_path / source)
     path = tmp_path / "project.yaml"
     path.write_text(yaml.safe_dump({
@@ -233,10 +233,23 @@ def test_real_local_model_factory_loads_only_in_isolated_worker(tmp_path, kind):
     assert provider._loaded is None
 
 
+async def _wait_for_approval_button(app, pilot, target: str) -> None:
+    from deskbison.tui import ToolApprovalModal
+
+    # Textual pushes the modal before its buttons have been mounted and laid out.
+    for _ in range(100):
+        await pilot.pause(0.05)
+        if isinstance(app.screen, ToolApprovalModal) and any(
+            button.region.area for button in app.screen.query(target)
+        ):
+            return
+    pytest.fail(f"Approval button {target} was not ready on {app.screen!r}")
+
+
 @pytest.mark.parametrize("approve", [True, False])
 def test_tui_interactive_approval_and_saved_replay_have_real_effects(tmp_path, approve):
     pytest.importorskip("textual")
-    from nanoforge.tui import NanoforgeApp, ToolApprovalModal
+    from deskbison.tui import DeskBisonApp
 
     project = tmp_path / "project.yaml"
     project.write_text(yaml.safe_dump({
@@ -246,7 +259,7 @@ def test_tui_interactive_approval_and_saved_replay_have_real_effects(tmp_path, a
     }))
 
     async def exercise():
-        app = NanoforgeApp(run_dir=str(tmp_path / "empty-run"), project=str(project))
+        app = DeskBisonApp(run_dir=str(tmp_path / "empty-run"), project=str(project))
         async with app.run_test(size=(160, 55)) as pilot:
             app.action_switch_screen("harness")
             await pilot.pause()
@@ -257,13 +270,10 @@ def test_tui_interactive_approval_and_saved_replay_have_real_effects(tmp_path, a
                 {"schema_version": 1, "type": "final", "content": "complete"},
             ])
             await pilot.click("#harness-run-btn")
-            for _ in range(100):
-                await pilot.pause(0.05)
-                if isinstance(app.screen, ToolApprovalModal):
-                    break
-            assert isinstance(app.screen, ToolApprovalModal)
+            target = "#harness-approve" if approve else "#harness-deny"
+            await _wait_for_approval_button(app, pilot, target)
             assert not (tmp_path / "new.txt").exists()
-            await pilot.click("#harness-approve" if approve else "#harness-deny")
+            assert await pilot.click(target, offset=(3, 1))
             for _ in range(100):
                 await pilot.pause(0.05)
                 if screen._last_result is not None:
@@ -287,14 +297,14 @@ def test_tui_interactive_approval_and_saved_replay_have_real_effects(tmp_path, a
 
 def test_tui_cancel_while_reviewing_action_prevents_patch(tmp_path):
     pytest.importorskip("textual")
-    from nanoforge.tui import NanoforgeApp, ToolApprovalModal
+    from deskbison.tui import DeskBisonApp
 
     project = tmp_path / "project.yaml"
     project.write_text(yaml.safe_dump({"approval_mode": "interactive",
         "enabled_tools": ["repo.apply_patch"], "capabilities": ["workspace.write"]}))
 
     async def exercise():
-        app = NanoforgeApp(run_dir=str(tmp_path / "empty-run"), project=str(project))
+        app = DeskBisonApp(run_dir=str(tmp_path / "empty-run"), project=str(project))
         async with app.run_test(size=(160, 55)) as pilot:
             app.action_switch_screen("harness")
             await pilot.pause()
@@ -305,11 +315,10 @@ def test_tui_cancel_while_reviewing_action_prevents_patch(tmp_path):
                 {"schema_version": 1, "type": "final", "content": "done"},
             ])
             await pilot.click("#harness-run-btn")
-            for _ in range(100):
-                await pilot.pause(0.05)
-                if isinstance(app.screen, ToolApprovalModal):
-                    break
-            await pilot.click("#harness-cancel-approval")
+            target = "#harness-cancel-approval"
+            await _wait_for_approval_button(app, pilot, target)
+            assert not (tmp_path / "cancelled.txt").exists()
+            assert await pilot.click(target, offset=(3, 1))
             for _ in range(100):
                 await pilot.pause(0.05)
                 if screen._last_result is not None:
@@ -322,7 +331,7 @@ def test_tui_cancel_while_reviewing_action_prevents_patch(tmp_path):
 
 
 def test_project_context_is_explicit_bounded_and_provenanced(tmp_path):
-    from nanoforge.agent.project import project_context_items
+    from deskbison.agent.project import project_context_items
     (tmp_path / "note.txt").write_text("context fixture")
     project = tmp_path / "project.yaml"
     project.write_text(yaml.safe_dump({"resources": {"context_paths": ["note.txt"]}}))

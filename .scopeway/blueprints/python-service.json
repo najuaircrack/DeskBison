@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 2,
+  "id": "python-service",
+  "title": "Typed Python boundaries in DeskBison",
+  "files": [
+    "src/deskbison/**/*.py"
+  ],
+  "example": "src/deskbison/agent/actions.py",
+  "companions": [
+    "tests/test_agent_modernization.py",
+    "docs/architecture.md"
+  ],
+  "why": "The CLI, studio and agent share Python contracts. Keep invalid inputs visible and saved data compatible across callers.",
+  "rules": [
+    "Annotate public functions and validate external input before it reaches a model, tool or filesystem operation.",
+    "For persisted or wire formats, use explicit schema versions and test compatibility or migration.",
+    "Exercise the public caller and a failing input in pytest with synthetic local fixtures."
+  ],
+  "avoid": [
+    "Silently accepting unknown fields or dropping invalid records",
+    "Granting new capabilities through a model response or treating a fallback as a verified implementation"
+  ],
+  "author": null,
+  "updatedAt": "2026-12-14T16:38:27.930Z"
+}

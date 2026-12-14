@@ -1,14 +1,14 @@
-"""Generate a small synthetic chat dataset for a tiny Nanoforge chat model.
+"""Generate a small synthetic chat dataset for a tiny DeskBison chat model.
 
 Teaches the model to:
   - greet and make small talk,
   - remember the user's name (Najwan),
-  - know its own identity (a Nanoforge assistant),
+  - know its own identity (a DeskBison assistant),
   - answer a handful of basic facts,
   - say it doesn't know when asked about things outside that set.
 
 Output: JSONL with one {"text": "<|system|>...<|user|>...<|assistant|>..."} record
-per line, using the role markers Nanoforge's chat mode expects.
+per line, using the role markers DeskBison's chat mode expects.
 """
 
 from __future__ import annotations
@@ -18,13 +18,13 @@ import random
 from pathlib import Path
 
 USER_NAME = "Najwan"
-BOT_NAME = "Nano"
-# Keep this SHORT. Nanoforge's boundary packer truncates each training prefix to
+BOT_NAME = "DeskBison"
+# Keep this SHORT. DeskBison's boundary packer truncates each training prefix to
 # its last ~(seq_len/2) tokens, so a long system prompt would be front-truncated
 # and never seen whole. A short prompt fits the budget, so training and inference
 # see identical structure. The "I don't know" behavior is taught by the example
 # conversations below, not by this instruction.
-SYSTEM = "You are Nano, Najwan's assistant."
+SYSTEM = "You are DeskBison, Najwan's assistant."
 
 rng = random.Random(1337)
 
@@ -48,7 +48,7 @@ def convo(*turns: tuple[str, str], system: str | None = SYSTEM) -> str:
 
 GREET_USER = [
     "hi", "hello", "hey", "hey there", "hi there", "yo", "good morning",
-    "good evening", "hello!", "hey Nano", "hi Nano", "morning", "howdy",
+    "good evening", "hello!", "hey DeskBison", "hi DeskBison", "morning", "howdy",
     "hiya", "hey!", "greetings",
 ]
 GREET_BOT = f"Hi {USER_NAME}! How can I help you today?"

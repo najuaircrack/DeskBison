@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from nanoforge.agent import (
+from deskbison.agent import (
     AgentHarness,
     CancellationToken,
     ExecutionBudget,
@@ -22,7 +22,7 @@ from nanoforge.agent import (
     ToolRegistry,
     ToolSpec,
 )
-from nanoforge.agent.protocol import PolicyDecision
+from deskbison.agent.protocol import PolicyDecision
 
 
 def _spec(fn, **kwargs):
@@ -213,7 +213,7 @@ def test_token_context_and_budget_validation():
 
 
 def test_strict_wire_version_rejects_boolean():
-    from nanoforge.agent.actions import ActionDecodeError, decode_action
+    from deskbison.agent.actions import ActionDecodeError, decode_action
 
     with pytest.raises(ActionDecodeError):
         decode_action('{"schema_version":true,"type":"final","content":"no"}')
@@ -294,7 +294,7 @@ def test_active_provider_cancellation_settles_late_effect(tmp_path):
 
 
 def test_token_budget_and_denied_replay_are_explicit(tmp_path):
-    from nanoforge.agent.provider import ScriptedProvider
+    from deskbison.agent.provider import ScriptedProvider
 
     result = AgentHarness(ToolRegistry()).run(
         "request", ScriptedProvider(['{"schema_version":1,"type":"final","content":"done"}']),
@@ -325,8 +325,8 @@ def test_late_approval_cannot_dispatch_effect(tmp_path):
 
 
 def test_legacy_registry_requires_explicit_policy_and_uses_isolation():
-    from nanoforge.tools import ToolRegistry as LegacyRegistry
-    from nanoforge.tools import ToolSpec as LegacySpec
+    from deskbison.tools import ToolRegistry as LegacyRegistry
+    from deskbison.tools import ToolSpec as LegacySpec
 
     legacy = LegacyRegistry()
     legacy.register(LegacySpec("legacy", "legacy", {"type": "object"}, lambda: "done"))
@@ -338,13 +338,13 @@ def test_legacy_registry_requires_explicit_policy_and_uses_isolation():
 
 
 def test_local_tool_worker_does_not_inherit_ambient_credential(monkeypatch):
-    monkeypatch.setenv("LATTICEKIN_SYNTHETIC_SECRET", "synthetic-sensitive-value")
-    result = ToolExecutor(ToolRegistry([_spec(lambda: os.environ.get("LATTICEKIN_SYNTHETIC_SECRET"))])).execute({"name": "probe"})
+    monkeypatch.setenv("DESKBISON_SYNTHETIC_SECRET", "synthetic-sensitive-value")
+    result = ToolExecutor(ToolRegistry([_spec(lambda: os.environ.get("DESKBISON_SYNTHETIC_SECRET"))])).execute({"name": "probe"})
     assert result.status == "ok" and result.output is None
 
 
 def test_explicit_governed_context_is_bounded_and_redacted(tmp_path):
-    from nanoforge.agent.provider import ScriptedProvider
+    from deskbison.agent.provider import ScriptedProvider
 
     provider = ScriptedProvider(['{"schema_version":1,"type":"final","content":"done"}'])
     path = tmp_path / "memory-trace.json"
@@ -371,7 +371,7 @@ def test_persistence_reapplies_redaction_after_public_event_mutation(tmp_path):
 
 
 def test_wire_surrogate_is_rejected_before_trace_or_tool_execution():
-    from nanoforge.agent.actions import ActionDecodeError, decode_action
+    from deskbison.agent.actions import ActionDecodeError, decode_action
 
     with pytest.raises(ActionDecodeError) as error:
         decode_action('{"schema_version":1,"type":"final","content":"\\ud800"}')

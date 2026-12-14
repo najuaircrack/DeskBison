@@ -1,20 +1,19 @@
-# Modernization roadmap and acceptance ledger
+# DeskBison roadmap
 
-Updated November 2026. The product remains experimental. Implementation, focused synthetic
-regressions, full release checks, hardware validation and real-model quality are different states.
-The historical [platform audit](platform-audit.md) and [2026-11-11 audit](audit-2026-11-11.md)
-are preserved; this table is the current task/disposition index.
+The first product milestone is a local agent that can make a small, reviewed change to an unfamiliar repository. A developer should be able to inspect the context, approve or decline each effect, see the test result and replay the decision. Training a model from scratch remains useful for focused experiments.
 
-The initial useful product is a private coding/workspace agent: a developer selects a licensed
-local model, sees its proposed repository change, approves effects, runs a fixed test profile,
-and inspects a redacted trace plus held-out task/resource results. Scratch training stays an
-educational/research/specialist lane.
+The [project charter](project-charter.md) sets the product direction. The [October audit](platform-audit.md) and [November follow-up](audit-2026-11-11.md) preserve earlier observations. See [GATES.md](../GATES.md) for the commands, results and limits of the latest local verification.
 
-## Implemented foundations and current verification boundaries
+## December 2026 progress
 
-Each row names an observable check. A test file proves only the cases it exercises; it does not
-certify all models, architectures, corpora or hardware. Parent integration results belong in the
-project-local fix-progress ledger.
+- The package, commands, Studio and guides now use DeskBison. [Migration](migration.md) covers previous names, saved artifacts, browser settings and trace locations.
+- The [read-only walkthrough](agent-platform-architecture.md) runs a real listing and replays the event history without model downloads. Studio verification covered all eleven routes and the agent workflow at desktop and phone widths.
+- The [CPU training guides](training.md) produced checkpoints and held-out measurements. Both C checkpoints scored 0/4 on the general smoke tasks. The next model-quality milestone is Q1 below.
+- [Agent Scopeway](../CONTRIBUTING.md#agent-scopeway) is pinned in the root lockfile. Its integration tests, standard checks and strict hygiene result are recorded separately in the verification ledger.
+
+## Implemented foundations and verification boundaries
+
+Each row identifies what to measure. A focused regression covers its named case. Real hardware, additional model families and deployment environments need their own runs.
 
 | ID | Outcome and current state | Observable acceptance |
 | --- | --- | --- |
@@ -23,6 +22,7 @@ project-local fix-progress ledger.
 | REL3 | Package extras and actual source archive/wheel installation implemented. | Release tests build archives offline, inspect contents, install wheel into a new environment and execute the public CLI without source PYTHONPATH. |
 | REL4 | Portable offline check and Linux/Windows/optional/web/Rust/package/container CI defined. | python scripts/check.py plus requested flags succeeds after dependencies installed; remote CI jobs must actually run before a release claim. |
 | REL5 | Schema/CLI references generated from code; stale-document check implemented. | Both generator --check commands match final schemas/parser; full release suite catches drift. |
+| DEV1 | [Agent Scopeway](../CONTRIBUTING.md#agent-scopeway) is pinned locally for Python and studio development. | `npx --offline scopeway check --only scopeway --strict` exercises blueprint selection and both accepted and rejected UI examples. Strict mode also fails on hygiene warnings. |
 | CFG1 | Strict config/duplicate-key/type/finite/range validation, atomic save and effective-batch semantics implemented. | Root config integration cases exercise invalid keys/YAML/types, roundtrip and derived batch values. |
 | D1 | Bounded records/sources/container parsing, explicit network and source-group split implemented. | Data regressions reject oversized/malformed/unapproved inputs and show no train/validation group overlap. |
 | D2 | Canonical roles, assistant/completion labels and internal-span FIM implemented. | Data/FIM tests verify prompt/response semantics, shifted targets, mask integrity and vocabulary bounds. |
@@ -46,6 +46,19 @@ project-local fix-progress ledger.
 | B3 | Nonlocal bearer/origin/body/token/concurrency/deadline policy implemented. | Security tests reject missing/short keys and unauthorized origins/requests. TLS, tenants and OS isolation remain separate work. |
 | FE1 | Studio workflow contracts, operator/artifact/evaluation pages and genuine frontend tests implemented. | Vitest workflow suite, TypeScript/Vite build and lint pass against real API contracts; Python wrapper requires installed Node/web dependencies. |
 | EV1 | Versioned loss/task/structured/tool/lexical-grounding reports and failed cases exist; modernization owns metric/index/artifact correctness. | Evaluation regression suites verify masked denominators, output/error cases, index identity, artifact integrity and report thresholds. |
+
+### Before the DeskBison rename on December 14, 2026
+
+This earlier baseline explains the repairs made during the rename. On Windows with Node 24 and Python 3.12, five of six commands in `npm run check` passed.
+Both integration tests and all 19 studio tests passed. The build and lint completed with
+warnings. A separate scan of 21 studio files found ten advisory state warnings and no UX
+violations. The Python command and `make test` stopped at 37 existing Ruff errors.
+The configuration reference matched, and the CLI reference was stale.
+
+Running pytest separately gave 365 passes, 26 failures and 6 skips before installation and
+364 passes, 27 failures and 6 skips on the final full run. The generation deadline and TUI
+approval tests varied between runs. Both passed in isolation on `cc5c5f67` and in the working
+tree. The rename included Python fixes and regenerated both references. See the [verification ledger](../GATES.md) for the rerun.
 
 ## Required remaining outcomes
 

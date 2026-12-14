@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 
-from nanoforge.data.native_tokenizer import NativeByteTokenizer, native_tokenizer_status
-from nanoforge.data.tokenizer import ByteTokenizer, load_tokenizer, train_python_bpe_tokenizer
-from nanoforge.data.tokenizer_benchmark import benchmark_tokenizer
+from deskbison.data.native_tokenizer import NativeByteTokenizer, native_tokenizer_status
+from deskbison.data.tokenizer import ByteTokenizer, load_tokenizer, train_python_bpe_tokenizer
+from deskbison.data.tokenizer_benchmark import benchmark_tokenizer
 
 
 def test_native_byte_tokenizer_fallback_matches_byte_tokenizer():

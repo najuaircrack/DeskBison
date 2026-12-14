@@ -1,136 +1,105 @@
-# Training guide
+# Training and evaluating a language model with DeskBison
 
-The quickest reproducible check is `python scripts/run_smoke.py --out runs/public-smoke`.
-It authors public CC0 C examples, packs distinct held-out source groups, trains a tiny CPU model,
-saves a checkpoint and evaluates it. The output directory must be new. This proves pipeline
-correctness; it does not demonstrate useful general coding ability.
+Start with one question you can test. A tiny run can tell you whether a checkpoint reloads. A held-out evaluation can tell you whether a specific adaptation helped. Use the same inputs, sampling settings and hardware for comparisons.
 
-## Install and check
+## Choose a starting point
 
-Use Python 3.10–3.12. After creating and activating a virtual environment:
+| Goal | What you need | First result |
+| --- | --- | --- |
+| Check the installation | Python and the base package | [Three CPU updates and a reloaded checkpoint](../README.md#train-and-evaluate-a-tiny-model) |
+| Understand code infilling | Twelve public C examples | [Two checkpoints and a task comparison](c-tiny.md) |
+| Inspect supervised chat labels | Twelve public conversations | [Assistant-only masking and deterministic chat](nano_chat_quickstart.md) |
+| Improve behavior on a narrow task | A compatible licensed local model and reviewed examples | [A supervised adapter](#adapt-a-local-base-model) |
+| Train a small specialist from scratch | A curated corpus, matching tokenizer and compute budget | [A validated training configuration](#prepare-your-own-data) |
 
-```text
-python -m pip install -e ".[dev,tokenizers,serve,tui]"
-python scripts/run_smoke.py --out runs/public-smoke
+Use [the installation instructions](../README.md#quickstart) and run commands from the repository root. All examples use local paths. Create separate output directories for each experiment.
+
+## Prepare your own data
+
+Work on a reviewed copy. Check licenses, consent, personal information and duplicate sources before selecting training material. Exclude generated outputs and set aside a separate task set that will never be used to train the tokenizer or model.
+
+```sh
+deskbison inspect-dataset --input data/raw
+deskbison validate-dataset --input data/raw
+deskbison profile-dataset --input data/raw
 ```
 
-For the full offline repository check, install Node 24 and run `npm ci` in `web/` first,
-then `python scripts/check.py` (or `make test`). Offline means checks do not fetch models
-or install dependencies. Optional paths need the extras listed in the README.
+Inspection shows fields, formats and record counts. Validation reports skipped and invalid records. Profiling suggests a mode and masking policy. Compare the suggestion with real examples, especially when roles or response fields vary between sources.
 
-Examples below use single-line commands that work in PowerShell, cmd.exe and Unix shells.
-Use PowerShell backticks only when splitting a command across lines; cmd.exe's caret syntax
-does not work as PowerShell continuation.
+For a **plain-text** corpus, you can review a cleaned intermediate file before packing.
 
-## Public C/FIM experiment
-
-These commands use matching checked-in settings and a newly authored dataset:
-
-```text
-python scripts/make_public_fixtures.py --kind c --out data/demo/public-c-tiny
-python -m nanoforge validate-config --config configs/c-tiny.yaml
-python -m nanoforge inspect-dataset --input data/demo/public-c-tiny
-python -m nanoforge prepare --input data/demo/public-c-tiny --tokenizer byte --mode fim --seq-len 128 --val-fraction 0.25 --out data/packed/c-tiny --no-progress
-python -m nanoforge train --config configs/c-tiny.yaml --no-tui
-python -m nanoforge evaluate --checkpoint runs/c-tiny/last.pt --data data/packed/c-tiny/val.bin --seq-len 128 --batches 5 --device cpu
+```sh
+deskbison clean-dataset --input data/raw --out data/packed/review/clean.jsonl
+deskbison validate-dataset --input data/packed/review/clean.jsonl
 ```
 
-The fixture has twelve distinct source groups. FIM removes an internal span and formats
-prefix, suffix and the missing middle with the FIM sentinels. Byte tokenization encodes those
-sentinels as bytes and is intended only for this smoke experiment. Real coding training should
-validate dedicated FIM token IDs and split by repository/snapshot.
+The cleaning command writes the destination file and removes exact duplicates by default. Keep a copy of the original group identifiers. Check their meaning after any conversion. For chat, completion and infilling tasks, preserve role boundaries, source groups and code indentation. The [packer](../src/deskbison/data/packing.py) applies cleaning and exact deduplication to structured inputs too.
 
-## Public chat experiment
+### Plan a CPU run
 
-```text
-python scripts/make_public_fixtures.py --kind chat --out data/demo/public-chat
-python -m nanoforge prepare --input data/demo/public-chat --tokenizer byte --mode chat --loss-masking assistant_only --seq-len 128 --val-fraction 0.25 --out data/packed/nano-chat-smoke --no-progress
-python -m nanoforge train --config configs/nano-chat-smoke.yaml --no-tui
-python -m nanoforge chat --checkpoint runs/nano-chat-smoke/last.pt --deterministic
+For reviewed plain text, the following command fits a BPE tokenizer, packs the inputs and writes `configs/local-specialist.yaml`. Use a fresh name. `--no-train` lets you review the settings before optimization begins.
+
+```sh
+deskbison auto-train --input data/packed/review/clean.jsonl --name local-specialist --mode generative --tokenizer native-bpe --vocab-size 8000 --seq-len 512 --ram 8GB --max-steps 3 --no-train
+deskbison tokenizer-report --input data/packed/review/clean.jsonl --tokenizer native-bpe --tokenizer-path data/tokenizers/local-specialist-bpe.json
+deskbison validate-config --config configs/local-specialist.yaml
+deskbison profile-config --config configs/local-specialist.yaml
 ```
 
-These twelve authored conversations test formatting and supervision. They do not establish
-reliable factual answers, memorization, refusal behavior or general knowledge.
+This example limits training to three updates. Increase the step budget only after a successful checkpoint reload. The RAM preset and profile are estimates. Check the actual vocabulary size, unknown-token rate, typical tokens per document and the longest cases. Small corpora may yield fewer merges than requested. The generated configuration uses the fitted vocabulary size. The [native implementation](../native/deskbison-tokenizers/README.md) is optional. For a separately fitted tokenizer, run [`train-tokenizer`](cli.md#train-tokenizer) on training sources, then [`tokenizer-report`](cli.md#tokenizer-report) and [`prepare`](cli.md#prepare) with the same tokenizer file.
 
-## Train a local specialist on your own reviewed data
+### Inspect the packing manifest
 
-Inspect, validate and profile before adapting or training. Check filtering counts, tokenizer
-identity, label balance and held-out source groups. Never use private runtime data as a test fixture.
+Open `packing.manifest.json` in the selected output directory. Check these fields before running a training job.
 
-```text
-python -m nanoforge inspect-dataset --input data/raw
-python -m nanoforge validate-dataset --input data/raw
-python -m nanoforge profile-dataset --input data/raw
-python -m nanoforge auto-train --input data/raw --name local-specialist --mode auto --tokenizer native-bpe --vocab-size 8000 --seq-len 512 --ram 8GB --no-train
-python -m nanoforge train --config configs/local-specialist.yaml --no-tui
-python -m nanoforge evaluate --checkpoint runs/local-specialist/last.pt --data data/packed/local-specialist/val.bin --seq-len 512 --batches 20 --device cpu
+| Field | What to verify |
+| --- | --- |
+| `status`, `sources`, `dataset` | Packing finished with `complete`. Fingerprints, source counts and issues match the reviewed corpus. |
+| `cleaning`, `filtering`, `governance_counts` | Every rejection has a plausible reason. Pattern matching alone cannot guarantee privacy. |
+| `tokenizer`, `sequence_length`, `mode`, `loss_masking` | Tokenizer and objective match the [configuration](configuration.md). Fixed sequences fit the model's context window. |
+| `split` and `split.groups.jsonl` | Record the seed, check whole-group separation and review the actual counts. |
+| `packing` | Check train and validation tokens, `unmasked_labels`, `masked_labels` and `all_masked_sequences`. Investigate missing supervision. |
+
+A positive validation fraction needs at least two distinct source groups. Zero requests training data only. For code, group by repository or snapshot. Keep an independent evaluation set for claims about generalization. Preserve label files, shard indexes and hashes alongside the token files.
+
+### Train and measure
+
+After confirming the generated paths and budgets, run the following from the same checkout.
+
+```sh
+deskbison train --config configs/local-specialist.yaml --no-tui
+deskbison evaluate --checkpoint runs/local-specialist/last.pt --data data/packed/local-specialist/val.bin --seq-len 512 --batches 20 --device cpu
 ```
 
-`auto-train --no-train` creates a config matching its tokenizer and packed outputs.
-The larger `nano-debug`, `small-base`, `chat-sft` and `moe-large` configs are templates:
-replace the explicitly named dataset/tokenizer paths before use. Their hardware comments are
-estimates, not measured promises.
+Use `deskbison tui --run runs/local-specialist` or `deskbison web --run runs/local-specialist` with the corresponding extra to follow progress. Save the YAML, seed, metrics, checkpoint sidecars and data identities together. If the model exceeds memory, reduce microbatch size and use accumulation to preserve the effective batch. Recheck sequence length and data packing before changing context size.
 
-## Imported-base adaptation
+## Adapt a local base model
 
-Install `.[pretrained]` (equivalently `.[adaptation]`). The
-`nanoforge.training.pretrained.PretrainedAdaptationConfig` and `train_pretrained` API
-support bounded full SFT or LoRA from a local Transformers-compatible model directory.
-Data records require prompt/response strings; preserve the imported tokenizer and compare
-against an explicit held-out set. Network loading is opt-in. See CLI help for available
-adaptation commands and [configuration.md](configuration.md) for runtime controls.
+Choose a compatible Transformers model and tokenizer that you have permission to adapt. Place them under `models/local-coding-base/` or change `source` in a local copy of the [LoRA configuration](../configs/pretrained-lora-example.json). Keep network access off for a local run. The output directory must be empty.
 
-After supplying a compatible local Transformers model directory at the template's source path:
-
-```text
+```sh
 python -m pip install -e ".[pretrained]"
 python scripts/make_public_fixtures.py --kind sft --out data/demo/public-sft
-python -m nanoforge adapt --config configs/pretrained-lora-example.json
+deskbison adapt --config configs/pretrained-lora-example.json
 ```
 
-The authored prompt/response sets are disjoint. This short example verifies an adaptation workflow;
-it does not measure useful coding quality. Check the source model license and tokenizer and replace
-the small fixture with reviewed task data for real adaptation.
+The template sets a ten-step CPU budget, seed 42 and a five-minute limit. The public fixtures contain disjoint training and validation prompts with `prompt` and `response` fields. For your own task, measure the base model first, preserve its tokenizer and chat template, and repeat the same cases after loading the adapter.
 
-Current pretrained SFT/LoRA artifacts support local save/reload, but exact optimizer/RNG resume is
-a separate remaining gate. The adaptation output directory must be empty. Nanoforge's own GGUF
-exports use a custom native-reloadable architecture, rather than claiming llama.cpp model compatibility.
+Open `runs/public-lora/adaptation.manifest.json`. Check `status`, `completed_updates`, `reload_verified`, the base and tokenizer fingerprints, and `evaluation.held_out_loss`. Keep the original base model available at the configured path. The adapter depends on it. To try the saved adapter, run this command from the same workspace.
 
-QLoRA also needs `.[qlora]`, compatible bitsandbytes hardware and a real GPU validation run.
-Installing the extra is not evidence that a particular machine or imported model is supported.
-Keep changing/private facts in retrieval instead of automatically retraining on them.
-
-## Packing, resources and reproducibility
-
-Chat/instruct/completion examples use canonical role boundaries. Labels select assistant or
-completion targets; inspect actual masking counts rather than treating a percentage heuristic
-as a quality guarantee. Long examples may be truncated or segmented according to the recorded policy.
-
-Validation fraction zero means no held-out dataset is manufactured. A nonzero fraction needs
-at least two distinct source groups and must not copy training data into validation.
-Reader limits bound individual records/sources and cumulative input; large container formats
-may be refused rather than silently read without limits. Network access is explicit.
-Pattern-based PII rejection is a limited filter, not comprehensive PII detection.
-
-Effective batch derives from micro batch, accumulation and distributed world size. CPU thread
-and precision controls, EMA/SWA, recovery and checkpointing are described by the generated
-schema reference. Profile peak memory and latency on the intended hardware; do not assume
-a memory estimate is a measured training budget.
-
-Runs and checkpoint sidecars carry versioned metadata. Inspect available origin/base/teacher,
-data/tokenizer and code/environment identities; legacy artifacts may have incomplete provenance.
-A lower training loss alone does not establish a better model.
-
-## Evaluate behavior
-
-```text
-python -m nanoforge evaluate-suite --suite configs/evals/smoke.jsonl --checkpoint runs/c-tiny/last.pt --out reports/evaluations/c-tiny
+```sh
+deskbison generate --model runs/public-lora --device cpu --prompt "What is a patch?" --deterministic --max-new-tokens 16
 ```
 
-Exact match, structured JSON and lexical grounding checks are limited oracles.
-Tool-call syntax alone does not prove safe execution; evidence substrings alone do not prove
-semantic faithfulness. Coding quality needs executable repairs, denied calls, failure recovery,
-held-out source groups and resource reports. Failed cases must remain visible.
+Compare the result with the same prompt and options using `--model models/local-coding-base`. A successful reload verifies that DeskBison can reconstruct the saved model. Use separate held-out tasks to judge whether its answers improved.
 
-For monitoring use `latticekin tui --run runs/c-tiny` or localhost-only
-`latticekin web --run runs/c-tiny`. Check [roadmap.md](roadmap.md) for unresolved release gates.
+[The adaptation module](../src/deskbison/training/pretrained.py) supports supervised fine-tuning and LoRA. Exact optimizer and random-state resume for imported adaptation remains open. QLoRA needs its own extra and suitable hardware. Keep frequently changing facts in selected context or retrieval.
+
+## Decide whether a model improved
+
+1. Compare loss and token accuracy on held-out data using the same tokenizer, masking policy and evaluation seed.
+2. Keep fixed prompts and inspect completions. Log time to first token, throughput, peak process memory, device memory when available and model size.
+3. Use [the checkpoint comparison walkthrough](c-tiny.md#4-check-behavior-across-checkpoints) to inspect scores, regressions and individual failures. Reports can include prompts, outputs and evidence, so keep them private.
+4. For an agent, check malformed actions, denied permissions, stale edits, test failures, multi-turn recovery and citations. A valid JSON response gives no assurance that an action is appropriate. Review [the repository workflow](coding-agent-architecture.md) before enabling effects.
+
+Use the [inference guide](inference.md) to generate a completion, reload an export or serve a trained checkpoint locally. Read the [verification ledger](../GATES.md) for measured example results and the [roadmap](roadmap.md) for the remaining hardware and quality checks.

@@ -8,8 +8,8 @@ import pytest
 pytest.importorskip('fastapi')
 from fastapi.testclient import TestClient
 
-from nanoforge.server import create_app as inference_app
-from nanoforge.webapp import create_app as studio_app
+from deskbison.server import create_app as inference_app
+from deskbison.webapp import create_app as studio_app
 
 
 class TestEngine:
@@ -39,7 +39,7 @@ def test_inference_json_and_openai_envelopes():
         response = client.post('/v1/chat/completions', json={'messages': [{'role': 'user', 'content': 'question'}]})
         assert response.status_code == 200
         assert response.json()['choices'][0]['message']['content'] == 'hello world'
-        assert client.get('/metrics').json()['nanoforge_generated_tokens_total'] == 4
+        assert client.get('/metrics').json()['deskbison_generated_tokens_total'] == 4
 
 
 def test_openai_stream_matches_nonstream_usage():
@@ -48,7 +48,7 @@ def test_openai_stream_matches_nonstream_usage():
         assert response.status_code == 200
         assert response.headers['content-type'].startswith('text/event-stream')
         assert 'chat.completion.chunk' in response.text and 'data: [DONE]' in response.text
-        assert client.get('/metrics').json()['nanoforge_generated_tokens_total'] == 2
+        assert client.get('/metrics').json()['deskbison_generated_tokens_total'] == 2
 
 
 def test_upload_is_transactional_confined_and_collision_safe(tmp_path):
@@ -83,7 +83,7 @@ def test_bad_chat_and_generation_numbers_are_validation_errors(tmp_path):
 
 
 def test_download_uses_arguments_and_auto_train_matches_cli(tmp_path, monkeypatch):
-    from nanoforge.serving import JobManager
+    from deskbison.serving import JobManager
     commands = []
     monkeypatch.setattr(JobManager, 'start_process', lambda self, command, **kw: commands.append((command, kw)) or 'job')
     with TestClient(studio_app('runs/test', workspace_root=tmp_path)) as client:
@@ -99,7 +99,7 @@ def test_download_uses_arguments_and_auto_train_matches_cli(tmp_path, monkeypatc
 
 
 def test_authentication_origin_and_request_size(tmp_path):
-    from nanoforge.serving import ServingPolicy
+    from deskbison.serving import ServingPolicy
     with pytest.raises(ValueError):
         ServingPolicy(host='0.0.0.0')
     policy = ServingPolicy(host='0.0.0.0', api_key='synthetic-key-123456', max_request_bytes=256)
@@ -112,7 +112,7 @@ def test_authentication_origin_and_request_size(tmp_path):
 
 
 def test_engine_deadline_retains_concurrency_until_worker_settles():
-    from nanoforge.serving import EngineRunner, ServingPolicy
+    from deskbison.serving import EngineRunner, ServingPolicy
     class Slow(TestEngine):
         def stream(self, *args, **kwargs):
             time.sleep(.15)
@@ -129,7 +129,7 @@ def test_engine_deadline_retains_concurrency_until_worker_settles():
 def test_job_logs_lifecycle_and_retention(tmp_path):
     import sys
 
-    from nanoforge.serving import JobManager
+    from deskbison.serving import JobManager
     manager = JobManager(tmp_path, max_log_lines=3, max_jobs=2, deadline_seconds=2)
     job_id = manager.start_process([sys.executable, '-c', "for i in range(8): print(i)"], job_type='test')
     deadline = time.monotonic() + 5
@@ -143,7 +143,7 @@ def test_job_logs_lifecycle_and_retention(tmp_path):
 
 
 def test_studio_instances_do_not_share_models_and_import_loader(tmp_path, monkeypatch):
-    import nanoforge.imports as imports
+    import deskbison.imports as imports
     (tmp_path / 'synthetic-import').mkdir()
     monkeypatch.setattr(imports, 'load_imported_engine', lambda source, **kwargs: TestEngine())
     with TestClient(studio_app('runs/test', workspace_root=tmp_path)) as one, TestClient(studio_app('runs/test', workspace_root=tmp_path)) as two:
@@ -219,7 +219,7 @@ def test_agent_patch_requires_explicit_http_approval_and_cancel(tmp_path):
 
 
 def test_http_deadline_returns_504_then_busy_until_settled():
-    from nanoforge.serving import ServingPolicy
+    from deskbison.serving import ServingPolicy
     class Slow(TestEngine):
         def stream(self, *args, **kwargs):
             time.sleep(.2)
@@ -230,12 +230,12 @@ def test_http_deadline_returns_504_then_busy_until_settled():
 
 
 def test_native_cpu_model_is_served_through_real_engine():
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig
-    from nanoforge.data.tokenizer import ByteTokenizer
-    from nanoforge.generation.engine import GenerationEngine
-    from nanoforge.model.transformer import build_model
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig
+    from deskbison.data.tokenizer import ByteTokenizer
+    from deskbison.generation.engine import GenerationEngine
+    from deskbison.model.transformer import build_model
     tokenizer = ByteTokenizer()
-    config = NanoforgeConfig(model=ModelConfig(vocab_size=tokenizer.vocab_size, d_model=16, n_layers=1, n_heads=2, n_kv_heads=1, max_seq_len=64), data=DataConfig(tokenizer_type='byte'))
+    config = DeskBisonConfig(model=ModelConfig(vocab_size=tokenizer.vocab_size, d_model=16, n_layers=1, n_heads=2, n_kv_heads=1, max_seq_len=64), data=DataConfig(tokenizer_type='byte'))
     engine = GenerationEngine(build_model(config), tokenizer, device='cpu', config=config)
     with TestClient(inference_app(engine)) as client:
         response = client.post('/v1/completions', json={'prompt': 'hi', 'max_tokens': 2, 'mode': 'deterministic'})
@@ -245,8 +245,8 @@ def test_native_cpu_model_is_served_through_real_engine():
 
 
 def test_evaluation_catalog_comparison_and_artifact_http(tmp_path):
-    from nanoforge.artifacts import write_artifact_manifest
-    from nanoforge.evaluation.suite import (
+    from deskbison.artifacts import write_artifact_manifest
+    from deskbison.evaluation.suite import (
         evaluate_task_suite,
         load_task_suite,
         write_evaluation_report,
@@ -259,6 +259,8 @@ def test_evaluation_catalog_comparison_and_artifact_http(tmp_path):
     artifact = tmp_path / 'artifact.txt'
     artifact.write_text('synthetic')
     write_artifact_manifest(artifact, artifact_kind='test')
+    (tmp_path / 'agent-actions.json').write_text('[]')
+    (tmp_path / 'packing.manifest.json').write_text(json.dumps({'schema_version': 2, 'packing': {}}))
     with TestClient(studio_app('runs/test', workspace_root=tmp_path)) as client:
         assert client.get('/api/evaluations/suites').json()['suites'][0]['count'] == 1
         reports = client.get('/api/evaluations/reports').json()['reports']
@@ -268,14 +270,14 @@ def test_evaluation_catalog_comparison_and_artifact_http(tmp_path):
         comparison = client.post('/api/evaluations/compare', json={'report_paths': [str(first.relative_to(tmp_path)), str(second.relative_to(tmp_path))]}).json()['comparison']
         assert comparison['compatible'] and comparison['candidates'][0]['regressions'] == []
         artifacts = client.get('/api/artifacts').json()['artifacts']
-        assert any(item['manifest']['artifact_kind'] == 'test' for item in artifacts)
+        assert [item['manifest']['artifact_kind'] for item in artifacts] == ['test']
 
 
 def test_evaluation_job_runs_real_cpu_checkpoint_end_to_end(tmp_path):
-    from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig
-    from nanoforge.model.transformer import build_model
-    from nanoforge.training.checkpoint import save_checkpoint
-    cfg = NanoforgeConfig(model=ModelConfig(vocab_size=259, d_model=16, n_layers=1, n_heads=2, n_kv_heads=1, max_seq_len=64), data=DataConfig(tokenizer_type='byte'))
+    from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig
+    from deskbison.model.transformer import build_model
+    from deskbison.training.checkpoint import save_checkpoint
+    cfg = DeskBisonConfig(model=ModelConfig(vocab_size=259, d_model=16, n_layers=1, n_heads=2, n_kv_heads=1, max_seq_len=64), data=DataConfig(tokenizer_type='byte'))
     save_checkpoint(tmp_path / 'tiny.pt', build_model(cfg), None, cfg, 0)
     suite = tmp_path / 'suite.jsonl'
     suite.write_text(json.dumps({'id': 'case', 'type': 'exact_match', 'prompt': 'hi', 'expected': 'known', 'generation': {'max_new_tokens': 2, 'mode': 'deterministic'}}) + '\n')
@@ -297,7 +299,7 @@ def test_evaluation_job_runs_real_cpu_checkpoint_end_to_end(tmp_path):
 def test_body_deadline_and_concurrent_http_budget():
     import asyncio
 
-    from nanoforge.serving import SecurityMiddleware, ServingPolicy
+    from deskbison.serving import SecurityMiddleware, ServingPolicy
     async def scenario():
         async def app(scope, receive, send):
             await receive()
@@ -319,7 +321,7 @@ def test_body_deadline_and_concurrent_http_budget():
 def test_job_deadline_terminates_worker_and_server_output_is_bounded(tmp_path):
     import sys
 
-    from nanoforge.serving import EngineRunner, JobManager, ServingPolicy
+    from deskbison.serving import EngineRunner, JobManager, ServingPolicy
     manager = JobManager(tmp_path, deadline_seconds=.1)
     job_id = manager.start_process([sys.executable, '-c', 'import time; time.sleep(20)'], job_type='test')
     deadline = time.monotonic() + 5

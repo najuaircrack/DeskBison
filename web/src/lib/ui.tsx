@@ -6,7 +6,7 @@ import { useId } from 'react'
 
 export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: ReactNode; right?: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 24 }}>
+    <div className="page-header" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 24 }}>
       <div>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{title}</h1>
         {subtitle != null && (
@@ -160,7 +160,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: {
   tabs: { id: T; label: ReactNode }[]; active: T; onChange: (id: T) => void
 }) {
   return (
-    <div style={{ display: 'flex', gap: 2, background: 'var(--color-surface-2)', padding: 3, borderRadius: 10, border: '1px solid var(--color-line)' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, background: 'var(--color-surface-2)', padding: 3, borderRadius: 10, border: '1px solid var(--color-line)' }}>
       {tabs.map(t => (
         <button type="button" aria-pressed={active === t.id} key={t.id} onClick={() => onChange(t.id)} style={{
           padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from nanoforge.agent import (
+from deskbison.agent import (
     AgentHarness,
     ExecutionBudget,
     ReplayRunner,

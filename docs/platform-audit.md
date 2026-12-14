@@ -1,47 +1,34 @@
-# Latticekin platform audit and modernization contract
+# DeskBison platform audit
 
-**Status:** historical baseline audit, October 2026; modernization in progress, November 2026
-**Audience:** maintainers and coding agents
-**Decision:** adopt Latticekin as the public product direction. Keep the compact PyTorch/Rust
-foundation, but make the local agent loop—not scratch pretraining—the product center. Build the
-platform in measured vertical slices.
+This document preserves the **October 2026 baseline** and its proposed delivery sequence. The implementation has changed since that review. Product and package names in the original findings have been updated for navigation. Read the [November follow-up audit](audit-2026-11-11.md) for the subsequent findings.
 
-## Executive conclusion
+## December 2026 status
 
-The observations below describe the October baseline and the staged product contract. They are
-not a current completion certificate. November implementation and verification status is recorded
-in [roadmap.md](roadmap.md), [architecture.md](architecture.md), and the project-local fix progress
-ledger. The [2026-11-11 audit](audit-2026-11-11.md) preserves the later pre-fix findings. Current
-schemas are generated from code in [configuration.md](configuration.md). Where the historical
-sections say a capability is absent or implemented, consult current callers/tests before acting.
+DeskBison can train and evaluate a compact transformer on CPU, adapt a compatible local base, and run a project with manual, native or imported providers. The CLI, terminal and Studio expose a bounded agent workflow. The public project demonstrates a read-only tool call and replay with a scripted provider.
 
-Latticekin is not an empty or useless project. It already contains a readable local transformer
-stack: schema-aware data readers, tokenizers, masked packing, a configurable transformer,
-checkpointing, sampling, RAG primitives, a FastAPI server, a React studio, DPO/distillation
-experiments, and an optional Rust tokenizer extension.
+The distinction between a working pipeline and a useful model matters. In the public C exercise, both evaluated checkpoints scored zero of four on the general task suite. The three-update checkpoint produced an invalid action when selected as a provider, and the harness stopped before executing a tool. Reliable repairs on unfamiliar repositories remain an open milestone.
 
-It is also not currently able to create a generally capable agent by training a small model from
-scratch on an ordinary CPU. The limiting factor is not one missing attention trick. It is the
-whole product loop:
+| Question | Current source |
+| --- | --- |
+| What can I run today? | [Quickstart](../README.md#quickstart), [training](training.md) and [agent projects](agent-platform-architecture.md) |
+| Where is the code? | [Runtime architecture](architecture.md) and [repository tools](coding-agent-architecture.md) |
+| What changed for existing projects? | [Migration](migration.md) and [changelog](../CHANGELOG.md) |
+| Which checks were run? | [Local verification](../GATES.md) and [open milestones](roadmap.md) |
+| What should the product become? | [Project charter](project-charter.md) |
 
-```text
-data quality → pretrained capability → efficient adaptation → evaluation →
-structured tool use → guarded execution → memory/retrieval → replayable deployment
-```
+## October 2026 findings
 
-The current repository is strongest in the first half of a research toolkit and weakest in
-capability provenance, quality evaluation, CPU-efficient model serving, and the integrated agent
-operator console. The correct strategy is therefore **adapt and compose first, train foundations
-second**. The public product definition is in [`project-charter.md`](project-charter.md), and the
-target harness is in [`agent-platform-architecture.md`](agent-platform-architecture.md).
+The audit identified a local transformer toolkit with schema-aware data readers, tokenizers, masked packing, checkpointing, sampling, retrieval, a FastAPI server, a React interface and an optional Rust extension. The recommended first product is a local workspace agent built around a compatible licensed model. Keep small from-scratch runs for narrow experiments and pipeline checks.
 
-## Current architecture
+The original delivery plan links data quality, model selection, adaptation, evaluation, structured actions, reviewed execution, memory and replay. The following sections record what the audit found and what it proposed. Treat present-tense statements below as descriptions of that baseline.
+
+## Current architecture at the October baseline
 
 ### Repository map
 
 ```text
-Nanoforge/
-├── src/nanoforge/
+DeskBison/
+├── src/deskbison/
 │   ├── cli.py                    # argparse commands and workflow orchestration
 │   ├── config.py                 # dataclass config and YAML loading
 │   ├── registry.py               # lazy registries and plugin discovery
@@ -60,7 +47,7 @@ Nanoforge/
 ├── configs/                      # YAML model and training examples
 ├── docs/                         # workflows and architecture notes
 ├── tests/                        # pytest behavior and smoke checks
-├── native/nanoforge-tokenizers/  # optional Rust/PyO3 tokenizer and cleaning path
+├── native/deskbison-tokenizers/  # optional Rust/PyO3 tokenizer and cleaning path
 └── scripts/                      # developer and data utilities; private scripts excluded
 ```
 
@@ -73,7 +60,7 @@ raw files or HF refs
   → tokenizer training or loading
   → packing.py writes token and optional label shards + manifests
   → PackedMemmapDataset samples windows
-  → Trainer builds NanoforgeModel and runs PyTorch optimization
+  → Trainer builds DeskBisonModel and runs PyTorch optimization
   → checkpoint + metrics.jsonl + samples
   → GenerationEngine / server / web studio
 ```
@@ -111,7 +98,7 @@ trained on a small personal corpus can learn formatting and local style, but it 
 the broad language knowledge, reasoning, tool semantics, and robustness users associate with a
 modern agent. Training loss falling on a narrow corpus is not evidence of general capability.
 
-**Implication:** add first-class pretrained-model import and adapter workflows. Use Nanoforge to
+**Implication:** add first-class pretrained-model import and adapter workflows. Use DeskBison to
 prepare data, apply LoRA/QLoRA where supported, evaluate, compose tools/RAG, and export. Retain
 from-scratch training for education, domain-specific small models, and controlled research.
 
@@ -140,9 +127,9 @@ results. Reports must preserve failed cases, not only aggregate scores.
 
 ### 4. The bounded agent harness is early and not yet a complete agent product
 
-The legacy `src/nanoforge/tools.py` stores a name, description, JSON-like parameter dictionary,
+The legacy `src/deskbison/tools.py` stores a name, description, JSON-like parameter dictionary,
 and Python callable, then calls the callable directly. It is not the safe model-facing boundary.
-The newer `src/nanoforge/agent/` package now provides schema validation, authorization,
+The newer `src/deskbison/agent/` package now provides schema validation, authorization,
 timeouts, cancellation, output truncation, approval policy, bounded repository tools, traces,
 and a multi-step state machine. The first Textual harness screen accepts explicit manual actions;
 it does not yet have a tested free-form model-to-structured-action adapter, persistent redaction,
@@ -221,7 +208,7 @@ These conclusions are grounded in the cited papers and implementation evidence, 
    training makes the data requirement explicit; a tiny model plus a tiny corpus is a specialist,
    not a general assistant.
 2. **Data quality can make very small models useful in a narrow domain.** TinyStories shows that
-   carefully controlled data can produce coherent small models. Nanoforge should ship clean,
+   carefully controlled data can produce coherent small models. DeskBison should ship clean,
    license-aware, domain-specific fixtures and evaluate the intended task rather than promise
    general intelligence.
 3. **The practical CPU product is adaptation plus retrieval.** Start with a capable imported
@@ -229,7 +216,7 @@ These conclusions are grounded in the cited papers and implementation evidence, 
    retrieval/memory with citations instead of trying to memorize a changing private corpus.
 4. **Architecture matters below one billion parameters.** MobileLLM reports that deep/thin
    designs, embedding sharing, GQA, and careful small-model architecture improve sub-billion
-   quality. Nanoforge already has tied embeddings and GQA; future presets should be benchmarked
+   quality. DeskBison already has tied embeddings and GQA; future presets should be benchmarked
    rather than guessed.
 5. **Inference is a separate engineering problem.** llama.cpp demonstrates the value of native
    CPU SIMD kernels, multiple quantization levels, CPU/GPU hybrid execution, and a dedicated
@@ -253,7 +240,7 @@ These conclusions are grounded in the cited papers and implementation evidence, 
 
 ## Agent platform target
 
-Nanoforge should become a **local agent forge**, not merely a model trainer. A model is one
+DeskBison should become a **local agent forge**, not merely a model trainer. A model is one
 replaceable component. The product contract should include:
 
 ### Project and artifact model
@@ -315,7 +302,7 @@ The current Phase 1 slice now provides:
 - JSONL task suites with exact-match, structured JSON, tool-call, and lexical grounding checks;
 - complete case snapshots, latency, explicit generator errors, aggregate summaries, and report
   files (`report.json`, `cases.jsonl`, `failures.jsonl`);
-- `nanoforge evaluate-suite` for Nanoforge and imported model engines.
+- `deskbison evaluate-suite` for DeskBison and imported model engines.
 
 The phase intentionally does not claim semantic grounding, tool execution, release thresholds, or
 general intelligence. Those remain later phases.
@@ -371,7 +358,7 @@ workflow is correct.
 
 ## Acceptance criteria for a “good local agent model”
 
-Nanoforge must not call a model good because its training loss fell. A release candidate needs:
+DeskBison must not call a model good because its training loss fell. A release candidate needs:
 
 - held-out loss/perplexity and task-level scores;
 - structured output/tool-call validity and invalid-call refusal rate;
@@ -388,8 +375,8 @@ Nanoforge must not call a model good because its training loss fell. A release c
 ### Safe to remove as generated output
 
 - Python `__pycache__/` trees and `.pyc` files.
-- `.pytest_cache/`, `.ruff_cache/`, and `src/nanoforge.egg-info/`.
-- `native/nanoforge-tokenizers/target/`.
+- `.pytest_cache/`, `.ruff_cache/`, and `src/deskbison.egg-info/`.
+- `native/deskbison-tokenizers/target/`.
 - Generated tokenizer reports under ignored `reports/` locations.
 - Unreferenced Vite starter assets `web/src/assets/react.svg`, `vite.svg`, and `hero.png`.
 
@@ -428,7 +415,7 @@ Primary sources consulted for this audit:
 - PyTorch, **Performance Tuning Guide** —
   <https://pytorch.org/tutorials/recipes/recipes/tuning_guide.html>
 
-These sources support design decisions; they do not prove that Nanoforge implements their
+These sources support design decisions; they do not prove that DeskBison implements their
 algorithms. Every future claim must be tied to a local test, benchmark, or artifact.
 
 ## Coding-agent direction recorded at the baseline
@@ -437,7 +424,7 @@ The product direction is now explicitly coding-agent focused. See
 [`coding-agent-architecture.md`](coding-agent-architecture.md) for the detailed design and
 research notes.
 
-The repository now contains a backend-only bounded agent interface under `src/nanoforge/agent/`:
+The repository now contains a backend-only bounded agent interface under `src/deskbison/agent/`:
 
 - repository-relative list/read/search tools;
 - expected-hash atomic patching;

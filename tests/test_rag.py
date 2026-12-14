@@ -1,4 +1,4 @@
-"""Tests for the nanoforge.rag package.
+"""Tests for the deskbison.rag package.
 
 Covers: TF-IDF determinism, retrieval correctness, chunker, store roundtrip,
 top-k ordering, and the no-index chat-stream regression.
@@ -12,10 +12,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from nanoforge.rag.chunker import chunk_text
-from nanoforge.rag.embeddings import TfIdfEmbedder, get_embedder
-from nanoforge.rag.retriever import Retriever
-from nanoforge.rag.store import NumpyVectorStore
+from deskbison.rag.chunker import chunk_text
+from deskbison.rag.embeddings import TfIdfEmbedder, get_embedder
+from deskbison.rag.retriever import Retriever
+from deskbison.rag.store import NumpyVectorStore
 
 # ── Chunker ───────────────────────────────────────────────────────────────────
 
@@ -236,7 +236,7 @@ def test_retriever_empty_query():
 def test_retriever_empty_store():
     e = _fitted_embedder()
     dim = e.dim
-    from nanoforge.rag.store import IndexMeta
+    from deskbison.rag.store import IndexMeta
     store = NumpyVectorStore(
         vectors=np.zeros((0, dim), dtype=np.float32),
         docs=[],
@@ -249,7 +249,7 @@ def test_retriever_empty_store():
 # ── load_index integration ────────────────────────────────────────────────────
 
 def test_load_index_roundtrip():
-    from nanoforge.rag import load_index
+    from deskbison.rag import load_index
     with tempfile.TemporaryDirectory() as d:
         _build_store(d)
         r = load_index(d)
@@ -264,7 +264,7 @@ def test_load_index_roundtrip():
 def test_no_index_system_is_none(monkeypatch):
     """When no RAG index is loaded, chat_stream_sse must pass system=None."""
     pytest.importorskip("fastapi")
-    import nanoforge.webapp as webapp
+    import deskbison.webapp as webapp
 
     captured: dict = {}
 
@@ -286,8 +286,8 @@ def test_no_index_system_is_none(monkeypatch):
 def test_with_index_system_has_context(monkeypatch, tmp_path):
     """When a RAG index is loaded, system should start with 'Relevant context:'."""
     pytest.importorskip("fastapi")
-    import nanoforge.webapp as webapp
-    from nanoforge.rag import load_index
+    import deskbison.webapp as webapp
+    from deskbison.rag import load_index
 
     _build_store(str(tmp_path))
     retriever = load_index(str(tmp_path))

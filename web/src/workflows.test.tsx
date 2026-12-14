@@ -19,7 +19,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('chat recovery and errors', () => {
   it('allows reloading the same remembered model after an empty server status and selecting imports', async () => {
-    localStorage.setItem('nanoforge_loaded_model', 'runs/synthetic.pt')
+    localStorage.setItem('deskbison_loaded_model', 'runs/synthetic.pt')
     const requests: any[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
       requests.push({ url, init })
@@ -114,6 +114,17 @@ describe('configuration and data failure paths', () => {
     expect(screen.queryByText(/PROFILE_A/)).toBeNull()
     expect(screen.getByText(/PROFILE_B/)).toBeTruthy()
   })
+  it('shows a pending schema and offers a retry when there are no configuration sections', async () => {
+    let finish!: (value: Response) => void
+    const pending = new Promise<Response>(resolve => { finish = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/config/schema' ? pending : response({ templates: [] })))
+    mount(<ConfigBuilder />)
+    expect(screen.getByRole('status').textContent).toContain('Loading configuration')
+    finish(response({ schema: {} }))
+    expect(await screen.findByText(/No configuration sections/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
   it('never commits an older live-build response over newer values', async () => {
     const requests: { body: any; resolve: (value: Response) => void }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
@@ -169,6 +180,8 @@ describe('persistent job control', () => {
     }))
     mount(<Train />)
     await waitFor(() => expect(urls).toContain('/api/metrics?job_id=synthetic-old'))
+    expect(sessionStorage.getItem('deskbison_job_training')).toBe('synthetic-old')
+    expect(sessionStorage.getItem('latticekin_job_training')).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'New run' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Mode' }), { target: { value: 'auto-train' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'Input paths (one per line)' }), { target: { value: 'synthetic.jsonl' } })

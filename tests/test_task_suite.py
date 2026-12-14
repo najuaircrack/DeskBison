@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from nanoforge.evaluation.suite import (
+from deskbison.evaluation.suite import (
     check_exact_match,
     check_grounding,
     check_structured_output,
@@ -22,11 +22,11 @@ class FakeGenerator:
         if prompt == "math":
             return "4"
         if prompt == "json":
-            return '{"name": "Nanoforge"}'
+            return '{"name": "DeskBison"}'
         if prompt == "tool":
             return '{"name": "weather", "arguments": {"city": "London"}}'
         if prompt == "ground":
-            return "Nanoforge is local-first. [doc-1]"
+            return "DeskBison is local-first. [doc-1]"
         return "wrong"
 
 
@@ -45,7 +45,7 @@ def test_suite_report_preserves_failures_and_errors(tmp_path):
     suite_path = tmp_path / "smoke.jsonl"
     cases = [
         {"id": "math", "type": "exact_match", "prompt": "math", "expected": "4", "generation": {"mode": "deterministic"}},
-        {"id": "json", "type": "structured", "prompt": "json", "expected": {"name": "Nanoforge"}},
+        {"id": "json", "type": "structured", "prompt": "json", "expected": {"name": "DeskBison"}},
         {"id": "tool", "type": "tool_call", "prompt": "tool", "expected": {"name": "weather", "arguments": {"city": "London"}}},
         {"id": "ground", "type": "grounding", "prompt": "ground", "expected": {"required_citations": ["doc-1"], "required_substrings": ["local-first"]}},
         {"id": "failed", "type": "exact_match", "prompt": "wrong", "expected": "expected"},

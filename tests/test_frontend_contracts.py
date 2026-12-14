@@ -1,7 +1,7 @@
 """Run real React/API contract tests through the frontend's owned test runner."""
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 
 def test_frontend_public_and_failure_contracts():

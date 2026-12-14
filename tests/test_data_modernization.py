@@ -7,23 +7,23 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from nanoforge.data.cleaning import CleaningConfig
-from nanoforge.data.dataset import PackedMemmapDataset
-from nanoforge.data.fim import transform_fim_text
-from nanoforge.data.formats import (
+from deskbison.data.cleaning import CleaningConfig
+from deskbison.data.dataset import PackedMemmapDataset
+from deskbison.data.fim import transform_fim_text
+from deskbison.data.formats import (
     DatasetRecord,
     DatasetStats,
     dataset_fingerprint,
     iter_dataset_records,
 )
-from nanoforge.data.modes import (
+from deskbison.data.modes import (
     _fixed_shifted_sequences,
     encode_training_record,
     encode_training_sequences,
 )
-from nanoforge.data.native_tokenizer import encode_batch
-from nanoforge.data.packing import build_packed_dataset_streaming, tokenizer_identity
-from nanoforge.data.tokenizer import ByteTokenizer, PurePythonBPETokenizer, load_tokenizer
+from deskbison.data.native_tokenizer import encode_batch
+from deskbison.data.packing import build_packed_dataset_streaming, tokenizer_identity
+from deskbison.data.tokenizer import ByteTokenizer, PurePythonBPETokenizer, load_tokenizer
 
 
 def _source(tmp_path: Path, rows: list[dict]) -> Path:
@@ -183,7 +183,7 @@ def test_fixed_chunking_covers_each_target_once():
 
 
 def test_bounded_reader_reports_oversized_structured_record(tmp_path):
-    from nanoforge.data.formats import ReaderLimits
+    from deskbison.data.formats import ReaderLimits
     path = _source(tmp_path, [{"text": "x" * 200}])
     stats = DatasetStats()
     assert not list(iter_dataset_records([path], stats=stats,
@@ -193,7 +193,7 @@ def test_bounded_reader_reports_oversized_structured_record(tmp_path):
 
 
 def test_governance_rejects_pii_and_disallowed_license(tmp_path):
-    from nanoforge.data.governance import DataGovernancePolicy, GovernanceStats, govern_records
+    from deskbison.data.governance import DataGovernancePolicy, GovernanceStats, govern_records
     records = [
         DatasetRecord("Contact synthetic@example.test", "example", {"license": "MIT"}),
         DatasetRecord("ordinary example", "example", {"license": "proprietary"}),
@@ -208,7 +208,7 @@ def test_governance_rejects_pii_and_disallowed_license(tmp_path):
 
 
 def test_repository_records_exclude_secrets_and_include_dependencies(tmp_path):
-    from nanoforge.data.repository import iter_repository_records
+    from deskbison.data.repository import iter_repository_records
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "a.py").write_text("from src.b import helper\nprint(helper())\n")
     (tmp_path / "src" / "b.py").write_text("def helper():\n    return 42\n")
@@ -221,7 +221,7 @@ def test_repository_records_exclude_secrets_and_include_dependencies(tmp_path):
 
 
 def test_python_tokenizer_fitting_enforces_memory_budget(tmp_path):
-    from nanoforge.data.tokenizer import train_python_bpe_tokenizer
+    from deskbison.data.tokenizer import train_python_bpe_tokenizer
     path = _source(tmp_path, [{"text": "abcdef" * 200}])
     with pytest.raises(ValueError, match="budget|limit"):
         train_python_bpe_tokenizer([path], tmp_path / "tok.json",
@@ -229,7 +229,7 @@ def test_python_tokenizer_fitting_enforces_memory_budget(tmp_path):
 
 
 def test_bounded_text_chunks_keep_every_character(tmp_path):
-    from nanoforge.data.formats import ReaderLimits
+    from deskbison.data.formats import ReaderLimits
     path = tmp_path / "long.txt"
     text = "abcdefgh" * 80
     path.write_text(text)
@@ -289,7 +289,7 @@ def test_legacy_bpe_special_ids_are_preserved(tmp_path):
     tokenizer = PurePythonBPETokenizer(path)
     assert tokenizer.encode("<fim_prefix>") == [14 + byte for byte in b"<fim_prefix>"]
     assert tokenizer.decode(tokenizer.encode("<fim_prefix>")) == "<fim_prefix>"
-    from nanoforge.data.tokenizer import migrate_bpe_tokenizer
+    from deskbison.data.tokenizer import migrate_bpe_tokenizer
 
     migrated_path = tmp_path / "migrated.json"
     report = migrate_bpe_tokenizer(path, migrated_path)
@@ -300,14 +300,14 @@ def test_legacy_bpe_special_ids_are_preserved(tmp_path):
 
 def test_invalid_bpe_merge_is_rejected(tmp_path):
     path = tmp_path / "bad.json"
-    path.write_text(json.dumps({"type": "nanoforge_python_bpe", "version": 2,
+    path.write_text(json.dumps({"type": "deskbison_python_bpe", "version": 2,
                                "merges": [[99999, 3]]}))
     with pytest.raises(ValueError, match="merge"):
         PurePythonBPETokenizer(path)
 
 
 def test_native_bpe_and_python_read_identical_artifacts(tmp_path):
-    native = pytest.importorskip("nanoforge_tokenizers")
+    native = pytest.importorskip("deskbison_tokenizers")
     tokenizer = PurePythonBPETokenizer()
     path = tmp_path / "tokenizer.json"
     tokenizer.save(path)
@@ -318,8 +318,8 @@ def test_native_bpe_and_python_read_identical_artifacts(tmp_path):
 
 
 def test_native_cleaning_matches_python_filtering_controls(monkeypatch):
-    native = pytest.importorskip("nanoforge_tokenizers")
-    from nanoforge.data import cleaning
+    native = pytest.importorskip("deskbison_tokenizers")
+    from deskbison.data import cleaning
     texts = ["界界界", "  Ａ\r\nB\0 ", "abcdef1", "abcdef2"]
     config = CleaningConfig(min_chars=1, max_chars=6, near_deduplicate=False)
     monkeypatch.setattr(cleaning, "_load_native_cleaning", lambda: None)
@@ -332,7 +332,7 @@ def test_native_cleaning_matches_python_filtering_controls(monkeypatch):
 
 
 def test_native_fitting_respects_byte_budget(tmp_path):
-    native = pytest.importorskip("nanoforge_tokenizers")
+    native = pytest.importorskip("deskbison_tokenizers")
     source = tmp_path / "text.txt"
     source.write_text("synthetic training text")
     with pytest.raises(ValueError, match="budget"):
@@ -341,9 +341,9 @@ def test_native_fitting_respects_byte_budget(tmp_path):
 
 @pytest.mark.parametrize("native", [False, True])
 def test_mmap_reader_has_identical_bounded_utf8_behavior(tmp_path, native):
-    from nanoforge.data.mmap_reader import MmapCorpusReader
+    from deskbison.data.mmap_reader import MmapCorpusReader
     if native:
-        pytest.importorskip("nanoforge_tokenizers")
+        pytest.importorskip("deskbison_tokenizers")
     path = tmp_path / "corpus.txt"
     path.write_bytes("first 界\nsecond line\n".encode())
     with MmapCorpusReader(path, require_native=native, prefer_native=native,
@@ -353,7 +353,7 @@ def test_mmap_reader_has_identical_bounded_utf8_behavior(tmp_path, native):
 
 
 def test_mmap_reader_rejects_oversized_line(tmp_path):
-    from nanoforge.data.mmap_reader import MmapCorpusReader
+    from deskbison.data.mmap_reader import MmapCorpusReader
     path = tmp_path / "long.txt"
     path.write_bytes(b"x" * 64 + b"\nnext\n")
     with MmapCorpusReader(path, prefer_native=False, max_record_bytes=16) as reader:
@@ -364,7 +364,7 @@ def test_mmap_reader_rejects_oversized_line(tmp_path):
 
 
 def test_code_cleaning_preserves_unicode_literals_and_indentation():
-    from nanoforge.data.cleaning import clean_records
+    from deskbison.data.cleaning import clean_records
     text = "    value = 'Ａ'\n"
     records = list(clean_records([DatasetRecord(text, "snippet.py", {"mode": "code"})],
                                  CleaningConfig(min_chars=1)))
@@ -435,10 +435,10 @@ def test_fim_does_not_accept_unknown_token_as_sentinel():
 
 
 def test_native_artifact_validation_and_longest_special_match(tmp_path):
-    native = pytest.importorskip("nanoforge_tokenizers")
+    native = pytest.importorskip("deskbison_tokenizers")
     specials = list(PurePythonBPETokenizer.special_tokens)
     specials[4:7] = ["<custom>", "<custom>suffix", "<fim_suffix>"]
-    payload = {"type": "nanoforge_python_bpe", "version": 2,
+    payload = {"type": "deskbison_python_bpe", "version": 2,
                "special_tokens": specials, "merges": []}
     path = tmp_path / "custom.json"
     path.write_text(json.dumps(payload))

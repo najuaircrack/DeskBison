@@ -1,7 +1,14 @@
-include README.md LICENSE.md pyproject.toml requirements.txt Makefile Dockerfile .dockerignore .python-version .nvmrc
+include README.md CONTRIBUTING.md CHANGELOG.md AGENTS.md GATES.md LICENSE.md pyproject.toml requirements.txt Makefile Dockerfile .dockerignore .python-version .nvmrc
 recursive-include src *.py py.typed *.html *.js *.css *.svg
-recursive-include configs *.yaml *.json *.jsonl
-recursive-include docs *.md
+include configs/*.yaml configs/agent-actions.json configs/pretrained-lora-example.json
+include configs/evals/*.jsonl configs/recipes/*.yaml
+recursive-include docs *.md *.svg
+include .gitignore package.json package-lock.json tests/scopeway.test.mjs .github/workflows/ci.yml
+include .scopeway/config.json .scopeway/ux.json .scopeway/check-python.mjs
+include .scopeway/blueprints/python-service.json .scopeway/blueprints/web-ui.json
+include web/README.md web/package.json web/package-lock.json web/.oxlintrc.json web/index.html
+include web/tsconfig*.json web/vite.config.ts web/vitest.config.ts web/public/favicon.svg
+recursive-include web/src *.ts *.tsx *.css
 recursive-include scripts *.py
 recursive-include tests *.py *.jsonl
 recursive-include native *.rs *.toml Cargo.lock *.md
@@ -10,10 +17,14 @@ prune models
 prune runs
 prune reports
 prune .unlazy
+prune .deskbison
 prune .latticekin
+prune configs/.deskbison
+prune configs/.latticekin
+global-exclude */.deskbison/* */.latticekin/*
 prune .agents
 prune .codex
 prune web/node_modules
-prune native/nanoforge-tokenizers/target
+prune native/deskbison-tokenizers/target
 global-exclude *.pyc *.pyo *.pt *.pth *.bin *.gguf *.onnx .env .env.*
-exclude configs/nashwa-*.yaml scripts/*nashwa*.py
+exclude configs/nashwa-*.yaml scripts/*nashwa*.py scripts/make_chat_data.py

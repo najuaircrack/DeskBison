@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 import torch
 
-from nanoforge.config import DataConfig, ModelConfig, NanoforgeConfig, TrainConfig
-from nanoforge.training.checkpoint import load_checkpoint, migrate_checkpoint, save_checkpoint
-from nanoforge.training.optimizers import Adafactor
-from nanoforge.training.trainer import Trainer
+from deskbison.config import DataConfig, DeskBisonConfig, ModelConfig, TrainConfig
+from deskbison.training.checkpoint import load_checkpoint, migrate_checkpoint, save_checkpoint
+from deskbison.training.optimizers import Adafactor
+from deskbison.training.trainer import Trainer
 
 
 def _dataset(root: Path) -> Path:
@@ -40,7 +40,7 @@ def _config(tmp_path: Path, name: str = "run", steps: int = 4, **fields):
     packed = tmp_path / "packed"
     if not packed.exists():
         _dataset(packed)
-    cfg = NanoforgeConfig(
+    cfg = DeskBisonConfig(
         model=ModelConfig(vocab_size=32, max_seq_len=8, d_model=16, n_layers=1, n_heads=2),
         training=TrainConfig(
             output_dir=str(tmp_path / name),
@@ -337,7 +337,7 @@ def test_swa_curriculum_offload_and_evaluation_restore_live_weights(tmp_path):
 def test_health_measures_real_activations_and_concurrent_cpu_rss():
     from concurrent.futures import ThreadPoolExecutor
 
-    from nanoforge.training.health import ActivationDiagnostics, memory_stats
+    from deskbison.training.health import ActivationDiagnostics, memory_stats
 
     model = torch.nn.Linear(4, 4)
     with torch.no_grad():
@@ -357,7 +357,7 @@ def test_health_measures_real_activations_and_concurrent_cpu_rss():
 
 
 def test_async_checkpoint_captures_immutable_training_state(tmp_path):
-    from nanoforge.training.checkpoint import AsyncCheckpointSaver
+    from deskbison.training.checkpoint import AsyncCheckpointSaver
 
     trainer = Trainer(_config(tmp_path))
     state = {"reference": torch.tensor([1.0]), "nested": {"value": 7}}

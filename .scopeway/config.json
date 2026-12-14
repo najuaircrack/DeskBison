@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "project": {
+    "name": "deskbison"
+  },
+  "commands": {
+    "scopeway": {
+      "executable": "node",
+      "args": ["--test", "tests/scopeway.test.mjs"]
+    },
+    "test": {
+      "executable": "npm",
+      "args": ["test"]
+    },
+    "web:test": {
+      "executable": "npm",
+      "args": ["test", "--", "--run"],
+      "cwd": "web"
+    },
+    "web:lint": {
+      "executable": "npm",
+      "args": ["run", "lint"],
+      "cwd": "web"
+    },
+    "web:build": {
+      "executable": "npm",
+      "args": ["run", "build", "--", "--outDir", "../.work/scopeway/web-dist"],
+      "cwd": "web"
+    },
+    "ux": {
+      "executable": "npm",
+      "args": ["run", "ux"]
+    }
+  },
+  "hygiene": {
+    "enabled": true,
+    "maxCommentRatio": 0.3,
+    "maxFileLines": 600,
+    "disallowConsoleLog": true,
+    "disallowPlaceholders": true
+  },
+  "ux": {
+    "contract": ".scopeway/ux.json",
+    "uiExtensions": [".tsx", ".jsx", ".html", ".css"]
+  }
+}

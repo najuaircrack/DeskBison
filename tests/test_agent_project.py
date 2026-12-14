@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from nanoforge.agent import (
+from deskbison.agent import (
     AgentHarness,
     ManualActionProvider,
     build_project_runtime,

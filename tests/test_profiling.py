@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from nanoforge.config import ModelConfig
-from nanoforge.profiling import estimate_model_profile
+from deskbison.config import ModelConfig
+from deskbison.profiling import estimate_model_profile
 
 
 def test_model_profile_estimates_positive_costs():

@@ -78,10 +78,10 @@ jobs:
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e ".[dev,tokenizers,native,data]"
       - name: Locked Rust behavior tests
-        working-directory: native/nanoforge-tokenizers
+        working-directory: native/deskbison-tokenizers
         run: cargo test --locked
       - name: Build and install native extension
-        run: python -m pip install ./native/nanoforge-tokenizers --no-build-isolation
+        run: python -m pip install ./native/deskbison-tokenizers --no-build-isolation
       - name: Native and Python fallback interoperability
         run: python -m pytest -q tests/test_native_tokenizer.py tests/test_data_modernization.py
 
@@ -107,13 +107,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Create synthetic private-context controls
         run: |
-          mkdir -p data/facts .latticekin .unlazy
+          mkdir -p data/facts .deskbison .latticekin .unlazy configs/.deskbison/traces configs/.latticekin/traces
           printf synthetic-secret > .env
           printf synthetic-private > data/facts/private.jsonl
-          printf synthetic-trace > .latticekin/private.json
+          printf synthetic-trace > .deskbison/private.json
+          printf legacy-trace > .latticekin/private.json
+          printf synthetic-trace > configs/.deskbison/traces/demo.json
+          printf legacy-trace > configs/.latticekin/traces/demo.json
       - name: Build source-only image
-        run: docker build -t latticekin-ci .
+        run: docker build -t deskbison-ci .
       - name: Verify image excludes private state and exposes the real CLI
         run: |
-          docker run --rm --entrypoint python latticekin-ci -c "from pathlib import Path; assert not any(Path(p).exists() for p in ['/app/.env', '/app/data', '/app/.latticekin', '/app/.unlazy']); import nanoforge"
-          docker run --rm latticekin-ci --help
+          docker run --rm --entrypoint python deskbison-ci -c "from pathlib import Path; assert not any(Path(p).exists() for p in ['/app/.env', '/app/data', '/app/.deskbison', '/app/.latticekin', '/app/.unlazy', '/app/configs/.deskbison/traces/demo.json', '/app/configs/.latticekin/traces/demo.json']); import deskbison"
+          docker run --rm deskbison-ci --help

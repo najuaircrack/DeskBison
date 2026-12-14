@@ -25,7 +25,7 @@ from pathlib import Path
 # Allow running as a plain script without installing the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from nanoforge.data.formats import sanitize_text  # noqa: E402
+from deskbison.data.formats import sanitize_text  # noqa: E402
 
 
 def _clean_turns(turns: list) -> list[str] | None:

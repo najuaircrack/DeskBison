@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from nanoforge.data.fim import FIMConfig, transform_fim_text
-from nanoforge.data.formats import DatasetRecord
-from nanoforge.data.modes import encode_training_record
-from nanoforge.data.tokenizer import ByteTokenizer
+from deskbison.data.fim import FIMConfig, transform_fim_text
+from deskbison.data.formats import DatasetRecord
+from deskbison.data.modes import encode_training_record
+from deskbison.data.tokenizer import ByteTokenizer
 
 
 def test_fim_transform_is_deterministic_and_ordered():

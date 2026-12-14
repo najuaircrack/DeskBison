@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage, get, post } from './api'
+import { readSession, writeSession } from './storage'
+
 export type Job = { job_id?: string; done: boolean; code: number | null; lines: string[]; run_dir?: string; type?: string }
 export function useJob(scope: string) {
-  const key = 'latticekin_job_' + scope
-  const [jobId, setJobId] = useState<string | null>(() => sessionStorage.getItem(key))
+  const key = 'job_' + scope
+  const [jobId, setJobId] = useState<string | null>(() => readSession(key))
   const [pending, setPending] = useState(false), [actionError, setActionError] = useState('')
   const client = useQueryClient()
   const query = useQuery<Job>({ queryKey: ['job', jobId], enabled: !!jobId, staleTime: 0,
     queryFn: ({ signal }) => get('/api/jobs/' + encodeURIComponent(jobId!), undefined, { signal }),
     refetchInterval: state => state.state.data?.done ? false : 1000, retry: 1,
   })
-  function select(id: string | null) { setJobId(id); id ? sessionStorage.setItem(key, id) : sessionStorage.removeItem(key); setActionError('') }
+  function select(id: string | null) { setJobId(id); writeSession(key, id); setActionError('') }
   async function start(body: Record<string, any>) {
     setPending(true); setActionError('')
     try {

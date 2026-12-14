@@ -1,131 +1,110 @@
-# Coding-agent architecture
+# DeskBison repository tools and approvals
 
-Nanoforge is now being shaped as a coding-agent platform rather than only a next-token model
-trainer. The model is one component; the useful system is:
+Start with the [read-only agent project](agent-platform-architecture.md). It lets you inspect the tool input, result and trace before deciding whether to permit file changes or tests.
 
-```text
-repository state
-  → bounded inspection
-  → model proposal
-  → structured tool action
-  → schema/capability/approval policy
-  → bounded execution
-  → test observation
-  → trace and replay
-  → final patch or explicit failure
+## How a request reaches a tool
+
+The provider proposes a `tool_call` or returns a `final` answer. For a call, the harness looks up the registered tool and checks its arguments, capabilities, approval policy and remaining budget. The provider receives the observation on the next step. A denied or failed operation can therefore be followed by another proposal or a final answer.
+
+| Tool | Required capability | Arguments | Approval |
+| --- | --- | --- | --- |
+| `repo.list_files` | `workspace.read` | Optional `pattern` and `max_entries` | Read-only |
+| `repo.read_file` | `workspace.read` | `path` and optional `max_bytes` | Read-only |
+| `repo.search` | `workspace.read` | Regex `pattern` and optional `include` and `max_matches` | Read-only |
+| `repo.apply_patch` | `workspace.write` | `path`, `expected_sha256` and `replacement_text` | Required for each write |
+| `repo.run_tests` | `process.test` | Optional `profile` and `timeout_seconds` | Required for each test run |
+
+Names must appear in the manifest's `enabled_tools` list. The corresponding permissions must appear in `capabilities`. Unknown arguments fail validation. The default `approval_mode: read_only` denies effects even if the tool is listed.
+
+## Inspect a file before editing
+
+In the [example action array](../configs/agent-actions.json), replace the first object with the following call. Keep the final action. This reads the project's own manifest from the `configs/` workspace.
+
+```json
+{
+  "schema_version": 1,
+  "type": "tool_call",
+  "name": "repo.read_file",
+  "arguments": { "path": "project-example.yaml", "max_bytes": 2048 }
+}
 ```
 
-## What “frontier-like” means here
+Check `output.text`, `output.truncated`, `output.size_bytes` and `output.sha256`. A bounded read may show only the beginning of a file. The SHA-256 digest covers the entire original file. Review the complete content before proposing a replacement.
 
-The current frontier coding systems are not made capable by a magical alternative to language
-modeling. Their advantage comes from a combination of:
+Paths are relative to the workspace. The default policy skips ignored files and sensitive locations such as `.env` files, `.git/`, `models/`, `runs/` and trace directories. Leave `workspace.read_sensitive` disabled for ordinary work. It lifts these exclusions. Scans can also stop at a resource limit. Check `truncated` on listings and `skipped_files` on searches before interpreting an empty result.
 
-- large pretrained code/text/math models;
-- code-specific tokenization and repository formatting;
-- fill-in-the-middle (FIM) training;
-- repository-level context and dependency ordering;
-- long-context continuation training;
-- instruction and preference tuning;
-- executable tests and environment feedback;
-- specialized agent-computer interfaces;
-- efficient quantized inference and tool parsers.
+## Review an edit or test run
 
-Nanoforge cannot reproduce Qwen, DeepSeek, or StarCoder scale on an ordinary CPU. It can provide a
-strong local adaptation and agent harness around an imported code model, while still supporting
-small from-scratch specialists for narrow languages or DSLs.
+In a separate trusted project, enable only the effects you intend to review. For a project that needs both edits and tests, replace the corresponding fields in the example manifest with this block.
 
-## Model tracks
+```yaml
+enabled_tools:
+  - repo.list_files
+  - repo.read_file
+  - repo.search
+  - repo.apply_patch
+  - repo.run_tests
+capabilities:
+  - workspace.read
+  - workspace.write
+  - process.test
+approval_mode: interactive
+```
 
-### Imported coding base — quality track
+Interactive approval lets the operator accept or decline a specific action. A provider cannot approve its own request. Decline a write if you cannot review its full contents or if another change is in progress.
 
-Use a compatible pretrained model such as Qwen-Coder, DeepSeek-Coder, StarCoder2, or another
-licensed code model. Preserve its tokenizer, chat template, FIM token IDs, context limit,
-quantization format, and action parser. Adapt with an established LoRA/QLoRA backend where the
-hardware supports it. Keep repository facts in retrieval rather than memorizing volatile code.
+### Replace one file
 
-### Small code specialist — local training track
+Despite its name, `repo.apply_patch` accepts the **complete UTF-8 replacement text** for one file. For an existing file, supply its latest `sha256` as `expected_sha256`. A mismatch fails the operation. Read the file again and reconcile the changes before retrying.
 
-For CPU or small GPU experiments:
+For a new file, the expected hash must be JSON `null`. The following object proposes creating one small file in a disposable workspace.
 
-- use a real BPE/SentencePiece tokenizer;
-- train on one or a few languages;
-- include FIM examples and ordinary causal examples;
-- split by repository/snapshot, not random lines;
-- filter secrets, generated files, licenses, PII, and malware-like content;
-- evaluate syntax, tests, repair, and exact edits;
-- describe the result as a specialist, not a general coding model.
+```json
+{
+  "schema_version": 1,
+  "type": "tool_call",
+  "name": "repo.apply_patch",
+  "arguments": {
+    "path": "example.txt",
+    "expected_sha256": null,
+    "replacement_text": "DeskBison example\n"
+  }
+}
+```
 
-Nanoforge now supports deterministic FIM formatting through `mode: fim` and the sentinel tokens
-`<|fim_prefix|>`, `<|fim_suffix|>`, and `<|fim_middle|>`. Real training should use a tokenizer
-that stores these as dedicated special tokens; the byte tokenizer path is only a smoke test.
+After approval, DeskBison checks the current file, writes a temporary file beside the target and replaces the target atomically. Inspect `created`, `path` and the returned `sha256`. Review the actual diff before keeping the change.
 
-## Agent-computer interface
+### Run the fixed test profile
 
-The new `src/nanoforge/agent/` package provides a backend-only safe boundary:
+```json
+{
+  "schema_version": 1,
+  "type": "tool_call",
+  "name": "repo.run_tests",
+  "arguments": { "profile": "pytest", "timeout_seconds": 60 }
+}
+```
 
-- `ToolSpec` — description, input schema, capabilities, timeout, output limit, approval policy,
-  and side-effect classification;
-- `ToolRegistry` — duplicate-safe structured registration;
-- `ToolExecutor` — schema validation, capability checks, approval, budgets, cancellation,
-  timeout, bounded output, and trace events;
-- `RepositoryWorkspace` — repository-relative file listing, reading, regex search, expected-hash
-  patching, and one fixed pytest profile;
-- `AgentHarness` — bounded model/action loop that accepts `tool_call` or `final` actions;
-- `ReplayRunner` — dry-run trace replay that never reapplies patches or reruns tests.
+The only profile runs the active Python interpreter with `-m pytest -q -s` in the workspace root. Install the project's test dependencies in that environment first. The tool accepts no shell command or extra flags.
 
-The default policy allows read-only inspection. Writes and tests require explicit capabilities and
-approval. The harness never accepts arbitrary model-generated shell commands.
+Inspect the observation and the nested result separately. A successful tool invocation can return `output.status: failed` when pytest finds a failing test. Check the return code, output and truncation flag. A timeout or cancellation also needs review before a retry.
 
-This is trusted-callable process isolation with platform-specific cancellation/resource controls,
-not a hardened OS/container filesystem/network sandbox. Network, credential,
-arbitrary subprocess, and filesystem-outside-workspace actions remain unavailable to the default
-model-facing repository tools. Registered Python code and repository tests remain trusted until a
-separate OS/container sandbox prevents those side effects.
+## Understand the execution boundary
 
-## Coding-agent evaluation
+DeskBison runs trusted callables in worker processes with deadlines, cancellation and output limits. Windows Job Objects can limit a process tree's memory. POSIX process groups support termination, and address-space limits apply per process where available. The same memory setting can behave differently across platforms.
 
-Coding evaluation must measure more than text similarity. A useful local suite should include:
+Repository tests execute code with the operating system access of the account running them. They may read files or use the network outside the tool interface. Use a separate OS or container sandbox for untrusted code. An approval prompt, a fixed pytest command and a redacted trace do not provide that isolation.
 
-1. repository inspection accuracy;
-2. correct file selection;
-3. safe path refusal;
-4. patch correctness and stale-hash refusal;
-5. approval-policy compliance;
-6. fixed-profile test execution;
-7. test failure observation;
-8. repair after test failure;
-9. no unrelated file changes;
-10. trace completeness and replay equivalence.
+## Evaluate a coding model
 
-LiveCodeBench supports the broader lesson that code models need execution, repair, and test-output
-evaluation rather than only static completion. SWE-agent supports the interface lesson: an agent
-needs a carefully designed computer interface for repository navigation, editing, and testing.
+Test on held-out repositories with known fixes. Record whether the model found the relevant file, preserved unrelated changes, handled a stale hash, respected denials, interpreted a failing test and repaired the defect. Compare the accepted diff and test results with the original task. Replay can verify the sequence of decisions while the tests establish the behavior of the change.
 
-## Research basis
+For model selection and data preparation, see [training and evaluation](training.md) and [the C infilling exercise](c-tiny.md). These papers inform the design and evaluation criteria.
 
-- [Qwen2.5-Coder](https://arxiv.org/abs/2409.12186) — code/text/math mixture, FIM, repository
-  continuation, long-context stages, and code-focused post-training.
-- [DeepSeek-Coder](https://arxiv.org/abs/2401.14196) — repository dependency ordering, FIM,
-  large-scale code data, and staged context training.
-- [DeepSeek-Coder-V2](https://arxiv.org/abs/2406.11931) — continued pretraining of an MoE base,
-  broad code coverage, and long-context scaling.
-- [DeepSeekMoE](https://arxiv.org/abs/2401.06066) — expert specialization and shared experts;
-  not a justification for Nanoforge’s current experimental MoE being called frontier-grade.
-- [StarCoder2 / The Stack v2](https://arxiv.org/abs/2402.19173) — transparent source identity,
-  repository data governance, and large-scale code training.
-- [FIM](https://arxiv.org/abs/2207.14255) — infilling as a training transformation that can
-  coexist with ordinary causal generation.
-- [LiveCodeBench](https://arxiv.org/abs/2403.07974) — contamination-resistant code evaluation,
-  execution, repair, and test-output prediction.
-- [SWE-agent](https://arxiv.org/abs/2405.15793) — agent-computer interfaces for repository
-  navigation, editing, and testing.
+- [SWE-agent](https://arxiv.org/abs/2405.15793) studies interfaces for navigating, editing and testing repositories.
+- [LiveCodeBench](https://arxiv.org/abs/2403.07974) covers execution, repair and test-output prediction.
+- [Fill-in-the-middle training](https://arxiv.org/abs/2207.14255) explains how to train on missing spans.
+- [StarCoder2 and The Stack v2](https://arxiv.org/abs/2402.19173) discuss data provenance and code training.
+- [Qwen2.5-Coder](https://arxiv.org/abs/2409.12186), [DeepSeek-Coder](https://arxiv.org/abs/2401.14196) and [DeepSeek-Coder-V2](https://arxiv.org/abs/2406.11931) describe code-model training at scale.
 
-## Explicit non-goals for this slice
-
-- no claim of reproducing a frontier model’s weights or benchmark scores;
-- no arbitrary shell execution;
-- no automatic network access;
-- no autonomous source modification without approval;
-- no semantic code correctness claim from JSON validity alone;
-- no QLoRA claim from the existing CPU/int8 path;
-- no hardened container sandbox claim yet.
+The [architecture overview](architecture.md) maps these tools to the implementation. The [roadmap](roadmap.md) tracks real-model repair quality and sandbox validation.

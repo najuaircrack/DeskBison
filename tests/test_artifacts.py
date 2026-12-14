@@ -4,11 +4,12 @@ import json
 
 import pytest
 
-from nanoforge.artifacts import (
+from deskbison.artifacts import (
     ArtifactManifest,
     RunManifest,
     atomic_write_json,
     content_fingerprint,
+    list_artifact_manifests,
     load_artifact_manifest,
     load_run_manifest,
     write_artifact_manifest,
@@ -22,7 +23,7 @@ def test_canonical_fingerprint_ignores_mapping_order():
 
 def test_artifact_manifest_roundtrip_and_content_fingerprint(tmp_path):
     artifact = tmp_path / "artifact.bin"
-    artifact.write_bytes(b"nanoforge")
+    artifact.write_bytes(b"deskbison")
     path = write_artifact_manifest(artifact, artifact_kind="dataset", metadata={"rows": 1})
 
     loaded = load_artifact_manifest(artifact)
@@ -61,3 +62,27 @@ def test_atomic_json_is_valid(tmp_path):
     path = tmp_path / "value.json"
     atomic_write_json(path, {"b": 2, "a": 1})
     assert json.loads(path.read_text(encoding="utf-8")) == {"a": 1, "b": 2}
+
+
+def test_catalog_distinguishes_packing_from_legacy_and_future_artifacts(tmp_path):
+    atomic_write_json(tmp_path / "packing.manifest.json", {
+        "schema_version": 2, "status": "complete", "packing": {"records_written": 12},
+    })
+    atomic_write_json(tmp_path / "train.manifest.json", {
+        "schema_version": 2, "files": ["train.bin"], "shards": 1, "tokens": 128,
+    })
+    atomic_write_json(tmp_path / "old.manifest.json", {"artifact_id": "legacy:one"})
+    entries = list_artifact_manifests(tmp_path)
+    assert [entry["path"] for entry in entries] == ["old.manifest.json"]
+    assert entries[0]["manifest"]["legacy"]
+    atomic_write_json(tmp_path / "new.manifest.json", {
+        "schema_version": 99, "manifest_type": "artifact", "artifact_id": "future",
+    })
+    with pytest.raises(RuntimeError, match="newer than supported"):
+        list_artifact_manifests(tmp_path)
+
+
+def test_catalog_rejects_non_object_manifests(tmp_path):
+    atomic_write_json(tmp_path / "invalid.manifest.json", [])
+    with pytest.raises(ValueError, match="JSON object"):
+        list_artifact_manifests(tmp_path)

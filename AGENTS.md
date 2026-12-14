@@ -1,4 +1,4 @@
-# Latticekin agent instruction ledger
+# DeskBison agent instruction ledger
 
 This file is the operating contract for coding agents working in this repository. It is
 deliberately evidence-first: an agent may improve the system, but it must not silently change
@@ -6,7 +6,7 @@ the product, hide a failed check, or turn an experimental fallback into a claime
 
 ## Mission
 
-Latticekin is a local-first platform for people to:
+DeskBison is a local-first platform for people to:
 
 1. inspect and clean their own data;
 2. train or adapt a language model on CPU, one GPU, or a small distributed job;
@@ -30,10 +30,10 @@ contract and backlog, not as evidence that all listed capabilities already exist
 
 ## Source-of-truth boundaries
 
-- **Runtime behavior:** `src/nanoforge/` and executable tests in `tests/`.
+- **Runtime behavior:** `src/deskbison/` and executable tests in `tests/`.
 - **Web behavior:** `web/src/`, `web/package.json`, `web/package-lock.json`, and its build.
 - **Portable examples:** `configs/`, `docs/`, and documented scripts under `scripts/`.
-- **Native acceleration:** `native/nanoforge-tokenizers/`; Python fallbacks remain mandatory.
+- **Native acceleration:** `native/deskbison-tokenizers/`; Python fallbacks remain mandatory.
 - **Private/runtime state:** `data/`, `models/`, `runs/`, `reports/`, caches, and personal files.
   Never copy private data into source, tests, docs, logs, prompts, or agent memory.
 - **Architecture decisions:** `docs/platform-audit.md` and `docs/roadmap.md`, updated only when
@@ -124,7 +124,7 @@ necessary but not sufficient.
 The target flow is `request → policy → context/memory → model → structured action → tool
 validation/approval → observation → state update → final answer`. Each transition must be
 traceable, bounded by a step/time/token budget, and replayable from a redacted trace. The harness
-must work with an imported quantized model as well as a Nanoforge-trained checkpoint.
+must work with an imported quantized model as well as a DeskBison-trained checkpoint.
 
 ### Release
 
@@ -147,3 +147,18 @@ A change is done only when:
 When scope is too large for one change, split it into vertical slices and leave the next slice
 in `docs/platform-audit.md` or a project-local handoff. Do not claim the whole platform is done
 because the foundation or UI exists.
+
+<!-- scopeway:begin -->
+## Agent Scopeway workflow
+
+Use the pinned development tool from the repository root. See [CONTRIBUTING.md](CONTRIBUTING.md#agent-scopeway)
+for setup. The instructions and approval requirements above still apply.
+
+- Before editing, run `npx --offline scopeway blueprint match --file <path>` and read the matching
+  examples alongside the caller and tests. Follow neighboring code when no blueprint matches.
+- For studio changes, review `.scopeway/ux.json` and run `npx --offline scopeway ux check`.
+  Inspect warnings against the actual UI, including responsive styles in shared CSS.
+- Run `npx --offline scopeway check` and the applicable release checks above. Use
+  `npx --offline scopeway explain` to review the change and report any failed or skipped checks.
+- Keep private inputs out of blueprints and logs. Scopeway runs locally with the caller's permissions.
+<!-- scopeway:end -->

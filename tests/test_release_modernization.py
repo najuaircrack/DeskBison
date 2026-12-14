@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from nanoforge.config import load_config
-from nanoforge.model.transformer import build_model
+from deskbison.config import load_config
+from deskbison.model.transformer import build_model
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,7 +69,7 @@ def test_synthetic_chat_fixture_and_config_match(tmp_path):
 
 
 def test_public_sft_template_has_disjoint_heldout_prompts(tmp_path):
-    from nanoforge.training.pretrained import PretrainedAdaptationConfig
+    from deskbison.training.pretrained import PretrainedAdaptationConfig
 
     template = json.loads((ROOT / "configs" / "pretrained-lora-example.json").read_text(encoding="utf-8"))
     cfg = PretrainedAdaptationConfig(**template)
@@ -105,6 +105,7 @@ def test_docker_source_allowlist_excludes_private_context():
     assert copied and all(".env" not in line and "data/" not in line for line in copied)
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert "**" in ignore
+    assert {"**/.deskbison/**", "**/.latticekin/**"}.issubset(ignore)
     assert "!src/" in ignore and "!src/**" in ignore
     assert not any(line.startswith("!") and any(part in line for part in
                [".env", ".agents", ".codex", ".unlazy", "data/", "runs/"]) for line in ignore)
@@ -155,9 +156,21 @@ def test_public_fixture_is_available_in_source_archive(tmp_path):
         names = handle.getnames()
     assert any(name.endswith("/scripts/make_public_fixtures.py") for name in names)
     assert any(name.endswith("/configs/c-tiny.yaml") for name in names)
+    for path in ("docs/assets/deskbison.svg", "docs/assets/deskbison-dark.svg",
+                 "docs/assets/deskbison-mark.svg", "docs/migration.md", "configs/agent-actions.json"):
+        assert any(name.endswith("/" + path) for name in names)
     paths = [name.split("/", 1)[1] for name in names if "/" in name]
-    assert not any(name.startswith(("data/", "runs/", "models/", ".unlazy/", ".latticekin/"))
-                   or name.startswith(".env") for name in paths)
+    assert not any(name.startswith(("data/", "runs/", "models/", ".unlazy/", ".env"))
+                   or {".deskbison", ".latticekin"}.intersection(Path(name).parts) for name in paths)
+    assert "scripts/make_chat_data.py" not in paths
+    # Contributors following the distributed guides need both locked npm projects.
+    for path in ("package.json", "package-lock.json", ".scopeway/config.json", ".scopeway/ux.json",
+                 ".scopeway/check-python.mjs", ".scopeway/blueprints/python-service.json",
+                 ".scopeway/blueprints/web-ui.json", "tests/scopeway.test.mjs", "web/README.md",
+                 "web/package.json", "web/package-lock.json", "web/public/favicon.svg",
+                 "web/src/App.tsx", "web/src/lib/storage.ts", "web/vite.config.ts", "web/vitest.config.ts"):
+        assert path in paths
+    assert not any({"node_modules", ".work", "target"}.intersection(Path(path).parts) for path in paths)
 
 
 def test_wheel_has_public_cli_and_ui_without_private_state(tmp_path):
@@ -170,25 +183,34 @@ def test_wheel_has_public_cli_and_ui_without_private_state(tmp_path):
     with zipfile.ZipFile(wheel) as handle:
         names = handle.namelist()
         entry_points = handle.read(next(name for name in names if name.endswith("entry_points.txt"))).decode()
-    assert "latticekin = nanoforge.cli:main" in entry_points
-    assert "nanoforge = nanoforge.cli:main" in entry_points
-    assert "nanoforge/web_dist/index.html" in names
+    assert "latticekin = deskbison.cli:main" in entry_points
+    assert "nanoforge = deskbison.cli:main" in entry_points
+    assert "deskbison = deskbison.cli:main" in entry_points
+    assert "deskbison/web_dist/index.html" in names
+    assert "deskbison/web_dist/favicon.svg" in names
+    assert "nanoforge/config.py" not in names
     assert not any(name.startswith(("data/", "runs/", ".unlazy/")) or ".env" in name for name in names)
     # Install the actual wheel without consulting an index or the source PYTHONPATH.
     environment = tmp_path / "installed"
     subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(environment)],
                    check=True, capture_output=True, text=True, timeout=90)
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    subprocess.run([str(python), "-m", "pip", "install", "--no-deps", "--no-index", str(wheel)],
-                   check=True, capture_output=True, text=True, timeout=90)
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
+    subprocess.run([str(python), "-m", "pip", "install", "--no-deps", "--no-index",
+                    "--ignore-installed", str(wheel)], cwd=tmp_path, env=env,
+                   check=True, capture_output=True, text=True, timeout=90)
     check = subprocess.run(
-        [str(python), "-c", "from pathlib import Path; import sys, nanoforge; assert Path(nanoforge.__file__).resolve().is_relative_to(Path(sys.prefix))"],
+        [str(python), "-c", "from pathlib import Path; import sys, deskbison; assert Path(deskbison.__file__).resolve().is_relative_to(Path(sys.prefix))"],
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60,
     )
     assert check.returncode == 0, check.stdout + check.stderr
-    help_result = subprocess.run([str(python), "-m", "nanoforge", "--help"], cwd=tmp_path,
-                                 env=env, capture_output=True, text=True, timeout=60)
-    assert help_result.returncode == 0 and "latticekin" in help_result.stdout
+    commands = [[str(python), "-m", module] for module in ("deskbison", "nanoforge")]
+    for name in ("deskbison", "nanoforge", "latticekin"):
+        commands.append([str(python.with_name(name + (".exe" if os.name == "nt" else "")))])
+    for command in commands:
+        help_result = subprocess.run([*command, "--help"], cwd=tmp_path, env=env,
+                                     capture_output=True, text=True, timeout=60)
+        assert help_result.returncode == 0, help_result.stderr
+        assert "usage: deskbison" in help_result.stdout
 

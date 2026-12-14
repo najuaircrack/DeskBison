@@ -12,7 +12,7 @@ class TestDataMixture:
     def test_sample_shape(self, tmp_path):
         import torch
 
-        from nanoforge.data.mixture import DataMixture, MixtureSource
+        from deskbison.data.mixture import DataMixture, MixtureSource
 
         for name in ("a.bin", "b.bin"):
             _write_bin(tmp_path / name)
@@ -28,7 +28,7 @@ class TestDataMixture:
         assert y.shape == (8, 32)
 
     def test_describe_ratios(self, tmp_path):
-        from nanoforge.data.mixture import DataMixture, MixtureSource
+        from deskbison.data.mixture import DataMixture, MixtureSource
 
         for name in ("a.bin", "b.bin"):
             _write_bin(tmp_path / name)
@@ -43,15 +43,15 @@ class TestDataMixture:
         assert abs(desc["b"] - 0.25) < 1e-9
 
     def test_backward_compat_no_sources(self, tmp_path):
-        from nanoforge.config import DataConfig
-        from nanoforge.data.mixture import build_mixture_from_config
+        from deskbison.config import DataConfig
+        from deskbison.data.mixture import build_mixture_from_config
 
         cfg = DataConfig(train_path=str(tmp_path / "train.bin"), sources=None)
         assert build_mixture_from_config(cfg, seq_len=32) is None
 
     def test_build_mixture_from_config(self, tmp_path):
-        from nanoforge.config import DataConfig
-        from nanoforge.data.mixture import build_mixture_from_config
+        from deskbison.config import DataConfig
+        from deskbison.data.mixture import build_mixture_from_config
 
         p = tmp_path / "shard.bin"
         _write_bin(p)
@@ -126,8 +126,8 @@ inference:
         return p
 
     def test_apply_overrides_deep_copy(self, tmp_path):
-        from nanoforge.config import load_config
-        from nanoforge.training.pipeline import _apply_overrides
+        from deskbison.config import load_config
+        from deskbison.training.pipeline import _apply_overrides
 
         cfg = load_config(self._base_yaml(tmp_path))
         out = _apply_overrides(cfg, {"training": {"max_steps": 99, "learning_rate": 5e-5}})
@@ -136,7 +136,7 @@ inference:
         assert cfg.training.max_steps == 2  # original unchanged
 
     def test_load_recipe(self, tmp_path):
-        from nanoforge.training.pipeline import load_recipe
+        from deskbison.training.pipeline import load_recipe
 
         base = self._base_yaml(tmp_path)
         recipe_path = tmp_path / "recipe.yaml"
@@ -163,8 +163,8 @@ stages:
         """_apply_overrides correctly sets resume_from_checkpoint."""
         import torch
 
-        from nanoforge.config import load_config
-        from nanoforge.training.pipeline import _apply_overrides
+        from deskbison.config import load_config
+        from deskbison.training.pipeline import _apply_overrides
 
         cfg = load_config(self._base_yaml(tmp_path))
         fake_ckpt = tmp_path / "best.pt"

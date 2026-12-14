@@ -6,6 +6,11 @@ import { Card, CardTitle, PageHeader, Button, Tabs, StatusText, Field } from '..
 import { ConfigField } from '../lib/ConfigField'
 import type { FieldSchema } from '../lib/contracts'
 type Schema = Record<string, { label: string; fields: FieldSchema[] }>
+const emptySchema: Schema = {}
+function defaults(schema: Schema) {
+  return Object.fromEntries(Object.entries(schema).map(([section, def]) =>
+    [section, Object.fromEntries(def.fields.map(field => [field.name, field.default]))]))
+}
 export default function ConfigBuilder() {
   const [tab, setTab] = useState('model'), [values, setValues] = useState<Record<string, Record<string, any>>>({})
   const [savePath, setSavePath] = useState('configs/custom.yaml'), [yamlText, setYamlText] = useState('')
@@ -13,13 +18,12 @@ export default function ConfigBuilder() {
   const [invalid, setInvalid] = useState<Record<string, boolean>>({}), [saving, setSaving] = useState(false)
   const templateVersion = useRef(0), client = useQueryClient()
   const schemaQuery = useQuery({ queryKey: ['config-schema'], queryFn: () => get('/api/config/schema') })
-  const schema: Schema = schemaQuery.data?.schema ?? {}
+  const schema: Schema = schemaQuery.data?.schema ?? emptySchema
   const templateQuery = useQuery({ queryKey: ['cfg-templates'], queryFn: () => get('/api/config/templates') })
-  function defaults() { return Object.fromEntries(Object.entries(schema).map(([section, def]) => [section, Object.fromEntries(def.fields.map(field => [field.name, field.default]))])) }
-  useEffect(() => { if (Object.keys(schema).length) setValues(current => Object.keys(current).length ? current : defaults()) }, [schemaQuery.data])
+  useEffect(() => { if (Object.keys(schema).length) setValues(current => Object.keys(current).length ? current : defaults(schema)) }, [schema])
   const payload = JSON.stringify(values)
   useEffect(() => {
-    if (!Object.keys(values).length) return
+    if (payload === '{}') return
     const controller = new AbortController()
     setValidated(''); setBuildError('')
     const timer = setTimeout(async () => {
@@ -36,7 +40,7 @@ export default function ConfigBuilder() {
     try {
       const result = await get('/api/config/load', { path })
       if (version !== templateVersion.current) return
-      const seed = defaults()
+      const seed = defaults(schema)
       for (const [section, sectionValues] of Object.entries(result.config)) seed[section] = { ...(seed[section] ?? {}), ...(sectionValues as Record<string, any>) }
       setValues(seed); setInvalid({}); setSavePath(path); setStatus('Loaded ' + path)
     } catch (error) { if (version === templateVersion.current) setStatus('Error: ' + errorMessage(error)) }
@@ -48,13 +52,27 @@ export default function ConfigBuilder() {
   }
   const tabs = Object.entries(schema).map(([id, section]) => ({ id, label: section.label }))
   const pending = validated !== payload
-  return <div style={{ padding: 28 }}>
+  if (schemaQuery.isPending) {
+    return <div className="config-builder"><PageHeader title="Config Builder" /><StatusText msg="Loading configuration…" /></div>
+  }
+  if (schemaQuery.error || !tabs.length) {
+    return <div className="config-builder">
+      <PageHeader title="Config Builder" />
+      <Card>
+        {schemaQuery.error
+          ? <div role="alert">Could not load configuration. {errorMessage(schemaQuery.error)}</div>
+          : <p>No configuration sections are available.</p>}
+        <Button disabled={schemaQuery.isFetching} onClick={() => schemaQuery.refetch()}>Retry</Button>
+      </Card>
+    </div>
+  }
+  return <div className="config-builder">
     <PageHeader title="Config Builder" subtitle="Typed parameters, structured JSON and server validation."
-      right={<div style={{ display: 'flex', gap: 8 }}>
+      right={<div className="config-actions">
         <select aria-label="Load template" className="select" defaultValue="" onChange={event => { loadTemplate(event.target.value); event.target.value = '' }}><option value="">Load template…</option>{(templateQuery.data?.templates ?? []).map((path: string) => <option key={path}>{path}</option>)}</select>
-        <Button icon={<RotateCcw size={12} />} onClick={() => { templateVersion.current++; setValues(defaults()); setInvalid({}); setStatus('Reset to defaults') }}>Reset</Button>
+        <Button icon={<RotateCcw size={12} />} onClick={() => { templateVersion.current++; setValues(defaults(schema)); setInvalid({}); setStatus('Reset to defaults') }}>Reset</Button>
       </div>} />
-    {schemaQuery.error && <div role="alert">Error: {errorMessage(schemaQuery.error)}</div>}
+    {templateQuery.error && <div role="alert">Could not load templates. {errorMessage(templateQuery.error)}</div>}
     <div className="studio-split" style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(260px, 420px)', gap: 14 }}>
       <Card><Tabs tabs={tabs} active={tab} onChange={setTab} />
         {(schema[tab]?.fields ?? []).map(field => <ConfigField key={tab + '.' + field.name} field={field} value={values[tab]?.[field.name]}

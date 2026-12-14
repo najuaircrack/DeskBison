@@ -81,4 +81,4 @@ inference:
   mirostat: false
 
 # Prepare example:
-# nanoforge prepare --input data/raw --tokenizer bpe --tokenizer-path data/tokenizers/chat25m-bpe.json --mode chat --loss-masking assistant_only --text-column messages --seq-len 512 --out data/packed/chat25m
+# deskbison prepare --input data/raw --tokenizer bpe --tokenizer-path data/tokenizers/chat25m-bpe.json --mode chat --loss-masking assistant_only --text-column messages --seq-len 512 --out data/packed/chat25m

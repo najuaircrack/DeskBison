@@ -1,6 +1,6 @@
-# Gates: Latticekin platform foundation audit
+# Gates: DeskBison platform foundation audit
 
-OWNS: AGENTS.md, GATES.md, README.md, CHANGELOG.md, CONTRIBUTING.md, LICENSE.md, .gitignore, .python-version, .nvmrc, Dockerfile, .dockerignore, Makefile, docs/platform-audit.md, src/nanoforge/**, tests/**, web/**
+OWNS: AGENTS.md, GATES.md, README.md, CHANGELOG.md, CONTRIBUTING.md, LICENSE.md, .gitignore, .python-version, .nvmrc, Dockerfile, .dockerignore, Makefile, docs/platform-audit.md, src/deskbison/**, tests/**, web/**
 
 Scope: restore a reproducible project foundation, document the current architecture and limits, and define the evidence-based path to a CPU-capable agent platform
 

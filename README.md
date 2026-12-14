@@ -1,153 +1,93 @@
-# Latticekin
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/deskbison-dark.svg">
+    <img src="docs/assets/deskbison.svg" alt="DeskBison" width="440">
+  </picture>
+</p>
 
-Latticekin is an experimental local toolkit for connecting a model, reviewed data, retrieval,
-structured tools, policy and evaluation. The Python module and compatibility CLI remain
-`nanoforge`. The product goal is a private coding/workspace agent whose proposed changes can
-be approved, tested and traced on an ordinary workstation.
+<h1 align="center">Local AI agents and language model training</h1>
 
-A tiny scratch model is useful for education or a narrow specialist. It cannot acquire frontier
-knowledge, reasoning or reliable tool behavior from a small personal corpus. Prefer a licensed
-capable local base, retrieval for changing facts, and curated adaptation when evaluation shows a gap.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/training.md">Training</a> ·
+  <a href="docs/agent-platform-architecture.md">Agents</a> ·
+  <a href="docs/cli.md">CLI reference</a> ·
+  <a href="docs/migration.md">Migration</a>
+</p>
 
-## Current implementation
+**DeskBison** is an experimental Python toolkit for training small language models, adapting a local base model, and running AI agents with explicit tool permissions. Inspect the data that went into a run, evaluate a checkpoint on held-out examples, and replay the decisions behind an agent action.
 
-- Configurable PyTorch model/training, GQA/MQA, RoPE, masked data packing, checkpointing and metrics.
-- Bounded readers, source-group splits, tokenizer adapters and optional Rust byte/BPE acceleration.
-- Local/imported inference adapters, LoRA/SFT APIs, experimental alignment/export paths and task checks.
-- Structured agent actions, capability/approval policies, trusted-callable process isolation,
-  repository tools, hash-checked patches and persistent redacted traces with dry-run replay.
-- Textual training/operator views and a React local studio.
+Both examples below run on a CPU with no model download. Bring your own compatible, licensed model for real coding tasks.
 
-These are implementation paths with focused synthetic checks, not a completed platform or a
-guarantee of real-model coding quality. [The roadmap](docs/roadmap.md) records outstanding gates;
-[the charter](docs/project-charter.md) defines the intended product. The historical
-[2026-11-11 audit](docs/audit-2026-11-11.md) describes the worktree before these repairs.
+## Quickstart
 
-## Install
+From the repository root, create a virtual environment with **Python 3.10–3.12**. The base installation includes PyTorch. The `serve` and `tui` extras add the browser and terminal interfaces.
 
-Use Python 3.10–3.12 and PyTorch 2.6 or newer; `.python-version` records the default.
-Create and activate a virtual environment, then install the capabilities you need:
+**Windows PowerShell**
 
-```text
+```powershell
 python -m venv .venv
-python -m pip install -e ".[dev,tokenizers,serve,tui]"
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[serve,tui]"
 ```
 
-Activation: `.venv\Scripts\Activate.ps1` in PowerShell,
-`source .venv/bin/activate` in a Unix shell.
+**macOS or Linux**
 
-| Extra | Capability |
-| --- | --- |
-| `tokenizers` | Python BPE/WordPiece/SentencePiece libraries |
-| `data` | Arrow/Parquet and additional dataset readers |
-| `serve` | FastAPI/Uvicorn, uploads and system metrics |
-| `tui` | Textual terminal interface |
-| `pretrained` or `adaptation` | Transformers/PEFT/Accelerate local SFT and LoRA |
-| `qlora` | bitsandbytes dependency; needs compatible hardware and separate validation |
-| `gguf` | llama-cpp-python external inference runtime |
-| `export` | ONNX/ONNX Runtime/ONNXScript |
-| `embeddings` | Sentence-transformers retrieval embeddings |
-| `native` | Maturin build tooling; build/install the Rust extension separately |
-| `dev` | Python tests, lint and packaging checks |
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ".[serve,tui]"
+```
 
-The `all` extra collects the regular optional Python capabilities; heavy native GGUF and
-hardware-specific QLoRA remain explicit choices. It does not download a model or build the Rust extension.
+### Train and evaluate a tiny model
 
-## First reproducible workflow
-
-Run a complete authored-data CPU train/save/held-out-evaluate smoke test:
-
-```text
+```sh
+deskbison validate-config --config configs/c-tiny.yaml
 python scripts/run_smoke.py --out runs/public-smoke
 ```
 
-It refuses to reuse an existing output directory and reads no user dataset. The generated records
-are newly authored public CC0 examples with distinct split groups. This verifies pipeline behavior,
-not general coding ability or assistant quality.
+The first command checks a sample configuration. The script creates its own smaller configuration, packs public C examples, trains for three steps, saves a checkpoint, and reloads it for evaluation. Look for `Smoke passed` and open `runs/public-smoke/smoke-result.json` to see training and validation token counts and held-out loss. Use a fresh output directory for each run.
 
-For the longer public C/FIM experiment:
+### Try a read-only agent
 
-```text
-python scripts/make_public_fixtures.py --kind c --out data/demo/public-c-tiny
-python -m nanoforge validate-config --config configs/c-tiny.yaml
-python -m nanoforge prepare --input data/demo/public-c-tiny --tokenizer byte --mode fim --seq-len 128 --val-fraction 0.25 --out data/packed/c-tiny --no-progress
-python -m nanoforge train --config configs/c-tiny.yaml --no-tui
-python -m nanoforge evaluate --checkpoint runs/c-tiny/last.pt --data data/packed/c-tiny/val.bin --seq-len 128 --batches 5 --device cpu
+```sh
+deskbison agent-run --project configs/project-example.yaml --request "List up to eight YAML files" --actions configs/agent-actions.json
 ```
 
-See [training.md](docs/training.md) for matching chat, real-data and imported-adaptation workflows.
-The fixture generator is shipped in the source archive; no personal `data/` file is required.
+The [example project](configs/project-example.yaml) limits the workspace to `configs/`. The [scripted actions](configs/agent-actions.json) call the real file listing tool and return a fixed answer. Check `observations[0].output.files` for the listing. The result includes a `trace_path` relative to that workspace.
 
-## Local coding/workspace console
+To inspect the run again, replace `RUN_ID` with the returned `run_id`. Replay reads recorded events without running the tools again.
 
-```text
-latticekin tui --project configs/project-example.yaml
-latticekin tui --run runs/c-tiny
+```sh
+deskbison agent-replay --trace configs/.deskbison/traces/RUN_ID.json
 ```
 
-The checked-in project grants read-only inspection and scopes itself to its manifest directory.
-Copy it into the root of the intended repository. Project schema 2 can select manual, native
-checkpoint or imported-model providers and can request interactive write/test approval.
+### Open DeskBison Studio
 
-A local provider example placed in your project root:
-
-```yaml
-schema_version: 2
-name: local-coding
-workspace_root: .
-provider_kind: imported
-model:
-  source: models/local-coding-base
-  device: cpu
-  chat_format: auto
-  allow_network: false
-  max_new_tokens: 256
-enabled_tools: [repo.list_files, repo.read_file, repo.search, repo.apply_patch, repo.run_tests]
-capabilities: [workspace.read, workspace.write, process.test]
-approval_mode: interactive
-trace_dir: .latticekin/traces
-budgets:
-  max_steps: 12
-  max_tool_calls: 12
-  max_wall_seconds: 120
-  max_tokens: 4096
-  max_output_bytes: 65536
+```sh
+deskbison web --run runs/public-smoke/run --no-browser
 ```
 
-Supply a reviewed, licensed local model yourself. Its tokenizer/chat template must be compatible;
-a generic adapter does not guarantee valid actions or useful repairs. Tool schemas, policy and
-approval decide effects. Read [agent-platform-architecture.md](docs/agent-platform-architecture.md)
-for isolation, replay and capability limits.
+Open [localhost on port 7860](http://127.0.0.1:7860) to inspect a run, browse artifacts, or open the **Agent** view. Stop the server with Ctrl+C. For a terminal session, run `deskbison tui --project configs/project-example.yaml` or `deskbison tui --run runs/public-smoke/run`.
 
-## Verification
+## Where to go next
 
-Install Node 24 and run `npm ci` from `web/` before the offline repository check.
-The Python suite includes genuine frontend workflow tests.
+| Goal | Start here |
+| --- | --- |
+| Train on code or chat examples | [C infilling](docs/c-tiny.md) · [Chat quickstart](docs/nano_chat_quickstart.md) |
+| Prepare your data or adapt a pretrained model with LoRA | [Training and evaluation](docs/training.md) |
+| Generate text, export a checkpoint or call the local API | [Inference, GGUF, ONNX and serving](docs/inference.md) |
+| Choose a provider, grant permissions, or inspect a trace | [Agent projects](docs/agent-platform-architecture.md) · [Repository tools](docs/coding-agent-architecture.md) |
+| Look up a flag or configuration field | [CLI commands](docs/cli.md) · [Configuration](docs/configuration.md) |
+| Upgrade an existing installation | [Migration guide](docs/migration.md) |
+| Work on the code | [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Agent Scopeway](CONTRIBUTING.md#agent-scopeway) |
+| Check project status | [Charter](docs/project-charter.md) · [Roadmap](docs/roadmap.md) · [Verified results](GATES.md) · [Changelog](CHANGELOG.md) |
+| Use the DeskBison logo | [Logo files and usage](docs/brand.md) |
 
-```text
-python scripts/check.py
-python scripts/check.py --web
-python scripts/check.py --native
-python scripts/check.py --package
-```
+## Before using your own data
 
-`make test` delegates to the portable Python check. Checks do not install dependencies or fetch
-models. Rust offline tests require dependencies already fetched; the check script handles Python
-DLL discovery on Windows. CI defines Linux/Windows Python, web, locked Rust, package and container
-jobs. Configuring CI is not evidence those remote jobs have already run.
+- Keep data, model weights, credentials, and traces out of version control. Inspect sources and licenses before training. Pattern filters can miss sensitive records.
+- Start with read-only tools and keep Studio on loopback. A subprocess can enforce a deadline while still having access to your account's files and network. Run untrusted tests in a separate sandbox.
+- A three-step run checks the pipeline. Measure task success, failure cases, memory, and latency on your target model and hardware before relying on the result.
 
-## Privacy and limitations
-
-Model outputs can be wrong or unsafe. Keep servers localhost-only unless the required authentication,
-authorization and request-limit policy is explicitly configured. Trusted-tool process isolation
-supports deadlines and cancellation; it is not an OS filesystem/network sandbox or tenant boundary.
-
-Pattern-based PII filtering is limited; it does not prove a corpus contains no secrets or personal
-facts. Keep private data, weights, indexes, credentials and traces out of source control.
-Docker build contexts and release archives use source allowlists. Inspect artifact origin,
-base/teacher and tokenizer identities; legacy artifacts can have incomplete provenance.
-
-A passing JSON/lexical-grounding case does not prove semantic faithfulness or safe execution.
-Measure held-out tasks, failure recovery, latency and memory on your actual model/hardware.
-
-MIT license: [LICENSE.md](LICENSE.md).
+DeskBison is released under the [MIT license](LICENSE.md).

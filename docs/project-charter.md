@@ -1,137 +1,35 @@
-# Latticekin project charter
+# DeskBison project charter
 
-**Working public name:** Latticekin
-**Repository compatibility name:** Nanoforge
-**Status:** product definition, October 2026
+DeskBison helps a developer answer two questions on their own machine. **What did my model learn? What did my agent do?** The project connects local data preparation, small language model training, adaptation, evaluation and an agent console. It is experimental.
 
-Latticekin is a local-first platform for turning a model, private data, retrieval, tools,
-and evaluations into useful AI agents that run on a CPU, one GPU, or a small local cluster.
-It is not a promise that a small randomly initialized model can become a frontier model by
-training on a few files.
+## The first useful task
 
-## The problem
+A developer opens a project, selects a local model and asks for a small change to a repository. They can see the context supplied to the model, review a proposed file replacement, approve or decline a fixed test run, and inspect a record of each decision. If the job fails, the developer should be able to tell whether the problem came from the model, the inputs, a permission, or a resource limit.
 
-Most local AI projects stop at one of two incomplete endpoints:
+The [read-only example](../configs/project-example.yaml) demonstrates the permission and trace path with scripted actions. A dependable model-driven repair on unseen repositories is a separate [roadmap milestone](roadmap.md).
 
-1. a model can generate text, but it cannot safely use tools, inspect a workspace, recover
-   from failures, or prove that it solved a task; or
-2. an agent wrapper can call tools, but the model, data, prompts, traces, evaluations, and
-   deployment settings are not reproducible or locally governed.
+## Who uses it
 
-People need one inspectable loop that connects:
+| User | First outcome | What to measure |
+| --- | --- | --- |
+| Developer evaluating an agent | Inspect files and review a specific change | Correct edits, denied actions, test results and unrelated changes |
+| Researcher adapting a local model | Compare a baseline with a tuned model on the same tasks | Held-out loss, case regressions, latency and memory |
+| Learner exploring a transformer | Train a small model and reload it on CPU | Split integrity, label counts, checkpoint fidelity and sample output |
 
-```text
-model → private context → adaptation → structured action → policy → tool → observation
-       → evaluation → replayable deployment
-```
+## Product commitments
 
-The hard product problem is therefore not “add another transformer.” It is making the whole
-agent loop measurable, bounded, private by default, and useful on ordinary hardware.
+1. **Local control.** Data, model sources and tools are explicit choices. Keep model downloads opt-in and servers on loopback by default. Personal memory needs an owner, purpose, scope, provenance, retention period and deletion path.
+2. **Reviewable actions.** A model proposes a structured action. The executor checks the schema, remaining budget and project permissions. Writes and tests need a human decision. Cancellation and denial must remain visible.
+3. **Reproducible experiments.** Retain source fingerprints, split groups, tokenizer identity, configuration and model origin. Report skipped records and unsupported settings. Preserve compatibility when names or formats change.
+4. **Measured usefulness.** Start on a CPU with a bounded fixture. Compare repeatable tasks, generation failures, resource costs and held-out metrics. Document the machine and model behind each claim.
+5. **One behavior across interfaces.** The CLI, terminal and Studio should report the same status and apply the same policy. A control in an interface is only useful when it reaches a working backend.
 
-## Who it is for
+## Scope and limits
 
-- developers who want a private coding or workspace agent;
-- researchers studying small models, adaptation, retrieval, tool use, and evaluation;
-- teams with a CPU-only or modest GPU workstation and local data;
-- educators who need a readable, reproducible training and agent harness;
-- advanced users who want to import a capable model and keep the agent state local.
+Use a suitable licensed base model for broad coding ability. Keep changing repository facts in selected context or retrieval. Consider supervised fine-tuning or LoRA when evaluations show a repeatable behavioral gap. Scratch training is useful for learning and narrow experiments, especially when the model and dataset are small enough to inspect.
 
-## The first public use case
+DeskBison ships without pretrained weights. General coding quality, GPU throughput, full distributed recovery, sandboxing of untrusted code and public multi-user operation require separate evidence. The default project cannot approve its own changes or run arbitrary shell text. Proposed improvements go through review and repeatable tests.
 
-The first release targets a **local coding/workspace agent**. A user provides a repository
-and a request. The intended complete workflow inspects files, searches the workspace and proposes a repository-relative
-patch, asks for approval, runs a fixed test profile, and explains the result. Every action is
-bounded and recorded in a redacted trace.
+## How to assess progress
 
-This is a deliberately narrow wedge because coding has executable feedback: a patch can be
-tested, replayed, compared, and rejected. The same harness can later support research, data,
-operations, and personal knowledge workflows without pretending that all domains are solved.
-
-## What Latticekin promises
-
-- **Local first:** model files, private data, indexes, and traces stay on the user machine by
-  default.
-- **Model agnostic:** imported models and Latticekin-trained models use the same agent protocol.
-- **Adaptation first:** retrieval and small, curated adapters teach local behavior; raw private
-  data is not silently treated as general pretraining data.
-- **Evaluation first:** success means held-out task quality, safe tool use, latency, memory, and
-  failure recovery—not only lower training loss.
-- **Human controlled:** the model proposes actions; policy, approval, budgets, and the executor
-  decide what can happen.
-- **Inspectable:** requests, context, actions, tool results, approvals, failures, and final
-  answers are visible and replayable.
-- **CPU and GPU practical:** CPU is a supported quality/performance target, not an afterthought;
-  GPU users get larger models and faster adapter experiments.
-
-## What it does not promise
-
-Latticekin will not claim any of the following without measured evidence:
-
-- frontier intelligence from a 10–50M parameter scratch model;
-- broad knowledge learned from a small personal corpus;
-- useful capability merely because a 50-second training run completed;
-- twenty independent trainer processes as a substitute for synchronized distributed training;
-- a production quantized training or inference kernel when it is only a fallback;
-- arbitrary model-generated shell, Python, network, credential, or filesystem access;
-- autonomous self-modification without human review;
-- public multi-user serving before authentication, authorization, isolation, and request limits.
-
-Scratch training remains valuable for education, controlled experiments, smoke tests, narrow
-DSLs, and small specialists. It is not the default quality path for a general assistant.
-
-## The practical quality path
-
-For a user who wants a capable local agent, the default path is:
-
-```text
-licensed pretrained model
-  + quantized local inference
-  + retrieval for changing/private knowledge
-  + curated SFT or LoRA behavior adaptation
-  + structured tools and approvals
-  + executable task evaluation
-  + optional distillation into a smaller specialist
-```
-
-The platform may train its own compact models, but those models must carry honest provenance:
-scratch-trained, imported, adapted, distilled, or composed. A local model can be excellent at a
-narrow task without being a general frontier model.
-
-## Product vocabulary
-
-- **Model:** a language model or adapter used for inference or training.
-- **Project:** a workspace, model selection, data sources, policy, tools, evaluations, and
-  resource budgets stored in a versioned manifest.
-- **Harness:** the state machine that turns a request into bounded model actions and observations.
-- **Tool:** a schema-validated capability with an explicit timeout, output limit, approval policy,
-  and audit event.
-- **Run:** a reproducible execution with a manifest, metrics, trace, failures, and artifacts.
-- **Memory:** governed state with scope, owner, provenance, retention, and deletion behavior.
-
-## First release acceptance criteria
-
-The first public release is useful when a user can:
-
-1. install the project and choose an imported local model or a small built-in smoke model;
-2. create a project manifest for a repository and a task suite;
-3. launch the custom terminal harness;
-4. inspect the selected context and structured model action;
-5. allow read-only tools by default and approve writes/tests explicitly;
-6. see bounded tool output, failures, remaining budgets, and a live trace;
-7. replay the trace without reapplying side effects;
-8. compare the run against held-out task, latency, memory, and safety results.
-
-The current repository has the beginnings of these pieces: data preparation, compact training,
-model import paths, RAG primitives, task evaluation, a Textual training UI, and a bounded backend
-harness. The next work is integration, not a claim that the whole platform already exists.
-
-## Naming decision
-
-The public name is **Latticekin**: a lattice of model, context, tools, policy, and evaluation,
-with “kin” emphasizing a local, human-governed companion rather than an autonomous authority.
-
-On October 15, 2026, quick availability checks found no exact GitHub repository or user, no exact
-DuckDuckGo result, no PyPI project, and no npm package for `latticekin`. This is not trademark,
-company-name, domain, or legal clearance. Before publishing, check those separately and reserve
-the desired handles. Until the namespace migration is complete, `nanoforge` remains the Python
-module and compatibility CLI name.
+Read the [runtime architecture](architecture.md) to locate the current implementation and the [roadmap](roadmap.md) for open work. The [platform audit](platform-audit.md) records why these priorities were chosen. The [contributor guide](../CONTRIBUTING.md) describes the checks required for a change.

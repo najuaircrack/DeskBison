@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from nanoforge import cli
+from deskbison import cli
 
 
 class _Generator:
